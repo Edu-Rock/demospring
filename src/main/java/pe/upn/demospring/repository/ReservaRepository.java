@@ -1,0 +1,56 @@
+package pe.upn.demospring.repository;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import pe.upn.demospring.entity.Reserva;
+
+public interface ReservaRepository extends JpaRepository<Reserva, Long> {
+
+    /** Carga la cancha junto con las reservas para evitar N+1 al armar la respuesta. */
+    @Override
+    @EntityGraph(attributePaths = "cancha")
+    Page<Reserva> findAll(Pageable pageable);
+
+    boolean existsByCanchaId(Long idCancha);
+
+    @Query("SELECT r FROM Reserva r WHERE r.cancha.id = :idCancha " +
+           "AND r.fechaReserva = :fecha " +
+           "AND r.estadoReserva <> 'CANCELADA' " +
+           "AND (:horaInicio < r.horaFin AND :horaFin > r.horaInicio)")
+    List<Reserva> verificarCruceHorario(
+            @Param("idCancha") Long idCancha,
+            @Param("fecha") LocalDate fecha,
+            @Param("horaInicio") LocalTime horaInicio,
+            @Param("horaFin") LocalTime horaFin);
+
+    /** Igual que la anterior, ignorando la propia reserva (para actualizaciones). */
+    @Query("SELECT r FROM Reserva r WHERE r.cancha.id = :idCancha " +
+           "AND r.id <> :idReserva " +
+           "AND r.fechaReserva = :fecha " +
+           "AND r.estadoReserva <> 'CANCELADA' " +
+           "AND (:horaInicio < r.horaFin AND :horaFin > r.horaInicio)")
+    List<Reserva> verificarCruceHorarioExcluyendo(
+            @Param("idCancha") Long idCancha,
+            @Param("idReserva") Long idReserva,
+            @Param("fecha") LocalDate fecha,
+            @Param("horaInicio") LocalTime horaInicio,
+            @Param("horaFin") LocalTime horaFin);
+
+    /** Reservas activas (no canceladas) de una cancha en una fecha, ordenadas por hora. */
+    @Query("SELECT r FROM Reserva r WHERE r.cancha.id = :idCancha " +
+           "AND r.fechaReserva = :fecha " +
+           "AND r.estadoReserva <> 'CANCELADA' " +
+           "ORDER BY r.horaInicio ASC")
+    List<Reserva> buscarActivasPorCanchaYFecha(
+            @Param("idCancha") Long idCancha,
+            @Param("fecha") LocalDate fecha);
+}

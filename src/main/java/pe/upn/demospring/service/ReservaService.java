@@ -1,0 +1,215 @@
+package pe.upn.demospring.service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.upn.demospring.dto.DisponibilidadResponse;
+import pe.upn.demospring.dto.DisponibilidadResponse.Bloque;
+import pe.upn.demospring.dto.PageResponse;
+import pe.upn.demospring.dto.ReservaRequest;
+import pe.upn.demospring.dto.ReservaResponse;
+import pe.upn.demospring.entity.Cancha;
+import pe.upn.demospring.entity.EstadoCancha;
+import pe.upn.demospring.entity.EstadoReserva;
+import pe.upn.demospring.entity.Reserva;
+import pe.upn.demospring.exception.ResourceNotFoundException;
+import pe.upn.demospring.repository.CanchaRepository;
+import pe.upn.demospring.repository.ReservaRepository;
+
+@Service
+@Transactional
+public class ReservaService {
+    private static final ZoneId ZONA_PERU = ZoneId.of("America/Lima");
+    private static final String MSG_CRUCE = "El horario seleccionado ya se encuentra reservado para esta cancha";
+
+    private final ReservaRepository reservaRepository;
+    private final CanchaRepository canchaRepository;
+    private final LocalTime horaApertura;
+    private final LocalTime horaCierre;
+
+    public ReservaService(
+            ReservaRepository reservaRepository,
+            CanchaRepository canchaRepository,
+            @Value("${app.reservas.hora-apertura:08:00}") String horaApertura,
+            @Value("${app.reservas.hora-cierre:23:00}") String horaCierre) {
+        this.reservaRepository = reservaRepository;
+        this.canchaRepository = canchaRepository;
+        this.horaApertura = LocalTime.parse(horaApertura.trim());
+        this.horaCierre = LocalTime.parse(horaCierre.trim());
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ReservaResponse> obtenerReservas(Pageable pageable) {
+        return PageResponse.de(reservaRepository.findAll(pageable).map(ReservaResponse::de));
+    }
+
+    @Transactional(readOnly = true)
+    public ReservaResponse obtenerReservaPorId(Long id) {
+        return ReservaResponse.de(buscar(id));
+    }
+
+    /**
+     * Bloques ocupados y libres (de 1 hora) de una cancha en una fecha,
+     * dentro del horario de atencion. Endpoint publico: no expone datos del cliente.
+     */
+    @Transactional(readOnly = true)
+    public DisponibilidadResponse consultarDisponibilidad(Long idCancha, LocalDate fecha) {
+        Cancha cancha = canchaRepository.findById(idCancha)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe la cancha con id " + idCancha));
+
+        List<Bloque> ocupados = reservaRepository.buscarActivasPorCanchaYFecha(idCancha, fecha).stream()
+                .map(r -> new Bloque(r.getHoraInicio(), r.getHoraFin()))
+                .toList();
+
+        List<Bloque> libres = new ArrayList<>();
+        boolean canchaDisponible = EstadoCancha.DISPONIBLE.name().equalsIgnoreCase(cancha.getEstado());
+        if (canchaDisponible) {
+            for (LocalTime inicio = horaApertura; inicio.isBefore(horaCierre); inicio = inicio.plusHours(1)) {
+                LocalTime fin = inicio.plusHours(1);
+                if (!seCruzaConAlguno(inicio, fin, ocupados)) {
+                    libres.add(new Bloque(inicio, fin));
+                }
+            }
+        }
+
+        return new DisponibilidadResponse(cancha.getId(), cancha.getNombre(), cancha.getEstado(),
+                cancha.getPrecioHora(), fecha, horaApertura, horaCierre, ocupados, libres);
+    }
+
+    public ReservaResponse crearReserva(ReservaRequest solicitud) {
+        validarHorario(solicitud.horaInicio(), solicitud.horaFin());
+        validarQueNoEsPasado(solicitud.fechaReserva(), solicitud.horaInicio());
+        EstadoReserva estado = EstadoReserva.desde(solicitud.estadoReserva(), EstadoReserva.CONFIRMADA);
+
+        // Bloquea la cancha para que dos reservas simultaneas no se crucen
+        Cancha cancha = buscarCanchaConBloqueo(solicitud.idCancha());
+        if (estado != EstadoReserva.CANCELADA) {
+            validarCanchaDisponible(cancha);
+            List<Reserva> cruces = reservaRepository.verificarCruceHorario(
+                    cancha.getId(),
+                    solicitud.fechaReserva(),
+                    solicitud.horaInicio(),
+                    solicitud.horaFin());
+            if (!cruces.isEmpty()) {
+                throw new IllegalStateException(MSG_CRUCE);
+            }
+        }
+
+        Reserva reserva = new Reserva(
+                cancha,
+                solicitud.clienteNombre().trim(),
+                solicitud.clienteTelefono(),
+                solicitud.fechaReserva(),
+                solicitud.horaInicio(),
+                solicitud.horaFin(),
+                calcularTotal(cancha, solicitud.horaInicio(), solicitud.horaFin()),
+                estado.name());
+        return ReservaResponse.de(reservaRepository.save(reserva));
+    }
+
+    public ReservaResponse actualizarReserva(Long id, ReservaRequest solicitud) {
+        Reserva reserva = buscar(id);
+        validarHorario(solicitud.horaInicio(), solicitud.horaFin());
+        Cancha cancha = buscarCanchaConBloqueo(solicitud.idCancha());
+
+        EstadoReserva nuevo = EstadoReserva.desde(solicitud.estadoReserva(), null);
+        String estado = nuevo != null ? nuevo.name() : reserva.getEstadoReserva();
+
+        if (!EstadoReserva.CANCELADA.name().equalsIgnoreCase(estado)) {
+            validarCanchaDisponible(cancha);
+            List<Reserva> cruces = reservaRepository.verificarCruceHorarioExcluyendo(
+                    cancha.getId(),
+                    id,
+                    solicitud.fechaReserva(),
+                    solicitud.horaInicio(),
+                    solicitud.horaFin());
+            if (!cruces.isEmpty()) {
+                throw new IllegalStateException(MSG_CRUCE);
+            }
+        }
+
+        reserva.actualizarDatos(
+                cancha,
+                solicitud.clienteNombre().trim(),
+                solicitud.clienteTelefono(),
+                solicitud.fechaReserva(),
+                solicitud.horaInicio(),
+                solicitud.horaFin(),
+                calcularTotal(cancha, solicitud.horaInicio(), solicitud.horaFin()),
+                estado);
+        return ReservaResponse.de(reservaRepository.save(reserva));
+    }
+
+    public void eliminarReserva(Long id) {
+        reservaRepository.delete(buscar(id));
+    }
+
+    private Reserva buscar(Long id) {
+        return reservaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe la reserva con id " + id));
+    }
+
+    private Cancha buscarCanchaConBloqueo(Long idCancha) {
+        return canchaRepository.buscarPorIdConBloqueo(idCancha)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe la cancha con id " + idCancha));
+    }
+
+    /** RN-02: solo se reservan canchas en estado DISPONIBLE (409 si esta en mantenimiento o inactiva). */
+    private void validarCanchaDisponible(Cancha cancha) {
+        if (!EstadoCancha.DISPONIBLE.name().equalsIgnoreCase(cancha.getEstado())) {
+            throw new IllegalStateException("La cancha '" + cancha.getNombre()
+                    + "' no esta disponible para reservas (estado: " + cancha.getEstado() + ")");
+        }
+    }
+
+    /**
+     * RN-01: bloques de horas exactas (ej. 18:00 a 20:00), minimo 1 hora,
+     * dentro del horario de atencion.
+     */
+    private void validarHorario(LocalTime inicio, LocalTime fin) {
+        if (!fin.isAfter(inicio)) {
+            throw new IllegalArgumentException("La hora de fin debe ser posterior a la hora de inicio");
+        }
+        if (!esHoraExacta(inicio) || !esHoraExacta(fin)) {
+            throw new IllegalArgumentException("Las reservas se hacen por horas exactas (ej. 18:00 a 20:00)");
+        }
+        if (inicio.isBefore(horaApertura) || fin.isAfter(horaCierre)) {
+            throw new IllegalArgumentException("El horario de atencion es de " + horaApertura + " a " + horaCierre);
+        }
+    }
+
+    private void validarQueNoEsPasado(LocalDate fecha, LocalTime inicio) {
+        if (LocalDateTime.of(fecha, inicio).isBefore(LocalDateTime.now(ZONA_PERU))) {
+            throw new IllegalArgumentException("No se puede reservar un horario que ya paso");
+        }
+    }
+
+    private static boolean esHoraExacta(LocalTime hora) {
+        return hora.getMinute() == 0 && hora.getSecond() == 0 && hora.getNano() == 0;
+    }
+
+    private static boolean seCruzaConAlguno(LocalTime inicio, LocalTime fin, List<Bloque> ocupados) {
+        return ocupados.stream().anyMatch(b -> inicio.isBefore(b.horaFin()) && fin.isAfter(b.horaInicio()));
+    }
+
+    /** total = horas reservadas x precio por hora de la cancha (redondeado a 2 decimales). */
+    private Double calcularTotal(Cancha cancha, LocalTime inicio, LocalTime fin) {
+        long minutos = Duration.between(inicio, fin).toMinutes();
+        return BigDecimal.valueOf(cancha.getPrecioHora())
+                .multiply(BigDecimal.valueOf(minutos))
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP)
+                .doubleValue();
+    }
+}

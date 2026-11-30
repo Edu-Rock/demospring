@@ -1,0 +1,127 @@
+package pe.upn.demospring.entity;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Index;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "reservas", indexes = @Index(name = "idx_reservas_cancha_fecha", columnList = "id_cancha, fecha_reserva"))
+public class Reserva {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_reserva")
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_cancha", nullable = false, foreignKey = @ForeignKey(name = "fk_reservas_cancha"))
+    private Cancha cancha;
+
+    @Column(name = "cliente_nombre", nullable = false, length = 100)
+    private String clienteNombre;
+
+    @Column(name = "cliente_telefono", length = 20)
+    private String clienteTelefono;
+
+    @Column(name = "fecha_reserva", nullable = false)
+    private LocalDate fechaReserva;
+
+    @Column(name = "hora_inicio", nullable = false)
+    private LocalTime horaInicio;
+
+    @Column(name = "hora_fin", nullable = false)
+    private LocalTime horaFin;
+
+    @Column(name = "total_pago", nullable = false)
+    private Double totalPago;
+
+    @Column(name = "estado_reserva", length = 30)
+    private String estadoReserva;
+
+    protected Reserva() {
+    }
+
+    public Reserva(
+            Cancha cancha,
+            String clienteNombre,
+            String clienteTelefono,
+            LocalDate fechaReserva,
+            LocalTime horaInicio,
+            LocalTime horaFin,
+            Double totalPago,
+            String estadoReserva) {
+        this.cancha = cancha;
+        this.clienteNombre = clienteNombre;
+        this.clienteTelefono = clienteTelefono;
+        this.fechaReserva = fechaReserva;
+        this.horaInicio = horaInicio;
+        this.horaFin = horaFin;
+        this.totalPago = totalPago;
+        this.estadoReserva = estadoReserva;
+    }
+
+    public void actualizarDatos(
+            Cancha cancha,
+            String clienteNombre,
+            String clienteTelefono,
+            LocalDate fechaReserva,
+            LocalTime horaInicio,
+            LocalTime horaFin,
+            Double totalPago,
+            String estadoReserva) {
+        this.cancha = cancha;
+        this.clienteNombre = clienteNombre;
+        this.clienteTelefono = clienteTelefono;
+        this.fechaReserva = fechaReserva;
+        this.horaInicio = horaInicio;
+        this.horaFin = horaFin;
+        this.totalPago = totalPago;
+        this.estadoReserva = estadoReserva;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Cancha getCancha() {
+        return cancha;
+    }
+
+    public String getClienteNombre() {
+        return clienteNombre;
+    }
+
+    public String getClienteTelefono() {
+        return clienteTelefono;
+    }
+
+    public LocalDate getFechaReserva() {
+        return fechaReserva;
+    }
+
+    public LocalTime getHoraInicio() {
+        return horaInicio;
+    }
+
+    public LocalTime getHoraFin() {
+        return horaFin;
+    }
+
+    public Double getTotalPago() {
+        return totalPago;
+    }
+
+    public String getEstadoReserva() {
+        return estadoReserva;
+    }
+}

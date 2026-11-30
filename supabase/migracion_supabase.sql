@@ -1,0 +1,86 @@
+-- =====================================================================
+-- Migracion para Supabase (SQL Editor)  -  proyecto demospring
+-- Ejecutar DESPUES de que Spring Boot haya creado las tablas
+-- canchas, reservas y campeonatos (o creelas antes con el mismo esquema).
+-- =====================================================================
+
+-- 1) Llave foranea real: no se pueden registrar reservas de canchas
+--    inexistentes ni borrar canchas que tengan reservas.
+ALTER TABLE public.reservas
+    DROP CONSTRAINT IF EXISTS fk_reservas_cancha;
+ALTER TABLE public.reservas
+    ADD CONSTRAINT fk_reservas_cancha
+    FOREIGN KEY (id_cancha) REFERENCES public.canchas (id_cancha)
+    ON DELETE RESTRICT;
+
+-- 2) Indice para la consulta de cruce de horarios (cancha + fecha)
+CREATE INDEX IF NOT EXISTS idx_reservas_cancha_fecha
+    ON public.reservas (id_cancha, fecha_reserva);
+
+-- 3) Restriccion de exclusion: PostgreSQL impide que dos reservas activas
+--    de la misma cancha se solapen, incluso con peticiones simultaneas.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+ALTER TABLE public.reservas
+    DROP CONSTRAINT IF EXISTS reservas_sin_cruce;
+ALTER TABLE public.reservas
+    ADD CONSTRAINT reservas_sin_cruce
+    EXCLUDE USING gist (
+        id_cancha WITH =,
+        tsrange(fecha_reserva + hora_inicio, fecha_reserva + hora_fin) WITH &&
+    )
+    WHERE (estado_reserva IS DISTINCT FROM 'CANCELADA');
+
+-- 4) Integridad de datos basica
+ALTER TABLE public.reservas
+    DROP CONSTRAINT IF EXISTS chk_reservas_horas;
+ALTER TABLE public.reservas
+    ADD CONSTRAINT chk_reservas_horas CHECK (hora_fin > hora_inicio);
+
+-- 5) Row Level Security: bloquea el acceso desde la API publica de Supabase
+--    (anon / authenticated). La conexion JDBC de Spring Boot usa el rol
+--    postgres, que no se ve afectado. Sin politicas = acceso denegado.
+ALTER TABLE public.canchas      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reservas     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.campeonatos  ENABLE ROW LEVEL SECURITY;
+
+-- 6) Tabla residual de las practicas iniciales (DESTRUCTIVO: revisa antes).
+-- DROP TABLE IF EXISTS public."Contactos";
+
+-- 7) Si antes se ejecuto el script de Gemini (supabase_mejoras.sql), existe una
+--    segunda restriccion identica con otro nombre. Se elimina para no duplicar.
+ALTER TABLE public.reservas
+    DROP CONSTRAINT IF EXISTS excluir_cruce_reservas;
+
+-- 8) Normaliza estados antiguos a MAYUSCULAS (el backend ahora valida los valores)
+UPDATE public.canchas  SET estado = UPPER(TRIM(estado)) WHERE estado IS NOT NULL;
+UPDATE public.reservas SET estado_reserva = UPPER(TRIM(estado_reserva)) WHERE estado_reserva IS NOT NULL;
+UPDATE public.campeonatos SET estado = UPPER(TRIM(estado)) WHERE estado IS NOT NULL;
+
+-- Verificacion: deberia listar solo reservas_sin_cruce, chk_reservas_horas y fk_reservas_cancha (+ la PK)
+-- SELECT conname FROM pg_constraint WHERE conrelid = 'public.reservas'::regclass;
+
+-- =====================================================================
+-- 9) Campeonatos (semana 7): equipos, jugadores, partidos y goles.
+--    Spring Boot crea estas tablas solo (ddl-auto=update). Despues de
+--    arrancar el backend una vez con la nueva version, ejecutar:
+-- =====================================================================
+ALTER TABLE public.equipos    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.jugadores  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.partidos   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.goles      ENABLE ROW LEVEL SECURITY;
+
+-- Indices para las consultas del torneo
+CREATE INDEX IF NOT EXISTS idx_equipos_campeonato  ON public.equipos (id_campeonato);
+CREATE INDEX IF NOT EXISTS idx_partidos_campeonato ON public.partidos (id_campeonato, fase);
+CREATE INDEX IF NOT EXISTS idx_goles_partido       ON public.goles (id_partido);
+
+-- Un equipo no puede repetir nombre dentro del mismo campeonato
+CREATE UNIQUE INDEX IF NOT EXISTS uq_equipos_campeonato_nombre
+    ON public.equipos (id_campeonato, LOWER(nombre));
+
+-- Campeonatos creados antes de esta version quedaron EN_CURSO sin equipos:
+-- se reabren las inscripciones para poder inscribir equipos.
+UPDATE public.campeonatos c SET estado = 'INSCRIPCIONES'
+WHERE estado = 'EN_CURSO'
+  AND NOT EXISTS (SELECT 1 FROM public.partidos p WHERE p.id_campeonato = c.id_campeonato);

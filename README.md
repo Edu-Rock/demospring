@@ -1,0 +1,99 @@
+# demospring - API de reservas de canchas y campeonatos
+
+Spring Boot 4 · Java 25 · Spring Data JPA · PostgreSQL (Supabase) / H2 local · Spring Security + JWT · OpenAPI (Swagger)
+
+## Configuración (credenciales)
+Las credenciales **no** están en el código. Se leen del archivo `.env` en la raíz del proyecto
+(está en `.gitignore`, nunca se sube a GitHub). Usa `.env.example` como plantilla:
+
+```
+DB_URL=jdbc:postgresql://aws-0-us-east-2.pooler.supabase.com:5432/postgres?sslmode=require
+DB_USER=postgres.<project-ref>
+DB_PASSWORD=<contraseña de Supabase>
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=<clave del administrador>
+JWT_SECRET=<frase de al menos 32 caracteres>
+```
+
+- **Con `.env`** → se conecta a PostgreSQL en Supabase.
+- **Sin `.env`** → usa H2 en memoria (los datos se pierden al detener la app).
+
+## Ejecutar (PowerShell, en la carpeta del `pom.xml`)
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+- API: http://localhost:8080
+- Swagger UI: http://localhost:8080/swagger-ui.html
+
+## Pruebas automatizadas
+```powershell
+.\mvnw.cmd test
+```
+Usan H2 (`src/test/resources/application.properties`); nunca tocan la base de Supabase.
+
+## Base de datos (Supabase)
+Después del primer arranque (Hibernate crea las tablas), ejecutar `supabase/migracion_supabase.sql`
+en el SQL Editor: llave foránea, índice, restricción de exclusión GiST contra cruces de horario,
+CHECK de horas, RLS y normalización de estados.
+
+## Autenticación
+`POST /api/auth/login` con `{"username":"admin","password":"..."}` devuelve un JWT.
+Enviarlo en la cabecera `Authorization: Bearer <token>`.
+
+| Endpoint | Acceso |
+|---|---|
+| GET `/api/canchas/**`, `/api/campeonatos/**` | Público |
+| GET `/api/reservas/disponibilidad?idCancha=1&fecha=2026-12-05` | Público |
+| GET `/api/reservas`, `/api/reservas/{id}` | JWT |
+| POST / PUT / DELETE (todos) | JWT |
+
+## Reglas de negocio
+- **Estados válidos** (se aceptan en minúsculas y se guardan en MAYÚSCULAS):
+  - Cancha: `DISPONIBLE`, `MANTENIMIENTO`, `INACTIVA`
+  - Reserva: `PENDIENTE`, `CONFIRMADA`, `CANCELADA`
+  - Campeonato: `INSCRIPCIONES`, `EN_CURSO`, `FINALIZADO`, `CANCELADO`
+- **Reservas**: por horas exactas (18:00 a 20:00), dentro del horario de atención
+  (08:00 a 23:00, configurable con `HORA_APERTURA` / `HORA_CIERRE`), no en el pasado,
+  solo en canchas `DISPONIBLE`, sin cruce con otra reserva activa.
+- El **total a pagar** lo calcula el backend: horas × precio por hora (S/).
+- Una reserva `CANCELADA` libera su horario.
+
+## Campeonatos (fase de grupos + eliminatoria)
+Formato según la cantidad de equipos inscritos; **clasifican los 2 primeros de cada grupo**:
+
+| Equipos | Grupos | Eliminatoria | Partidos |
+|---|---|---|---|
+| 8 | 2 de 4 | Semifinal → Final | 15 |
+| 10 | 2 de 5 | Semifinal → Final | 23 |
+| 12 | 4 de 3 | Cuartos → Semifinal → Final | 19 |
+| 14 | 4 (4,4,3,3) | Cuartos → Semifinal → Final | 25 |
+| 16 | 4 de 4 | Cuartos → Semifinal → Final | 31 |
+
+Puntos: victoria 3, empate 1. Desempate: puntos → diferencia de goles → goles a favor.
+Cruces: 1.º A vs 2.º B, 1.º B vs 2.º A (con 4 grupos: 1A-2B, 1C-2D, 1B-2A, 1D-2C).
+Empate en eliminatoria: se registran los penales.
+
+Flujo:
+1. `POST /api/campeonatos` → nace en `INSCRIPCIONES`.
+2. `POST /api/campeonatos/{id}/equipos` → inscribir equipos (con jugadores).
+3. `POST /api/campeonatos/{id}/fixture` → sortea grupos, crea los partidos y pasa a `EN_CURSO`.
+4. `PUT /api/partidos/{id}/resultado` → marcador (+ penales) y goleadores.
+5. `POST /api/campeonatos/{id}/llaves` → con los grupos terminados, crea cuartos o semifinal.
+   Las rondas siguientes se crean solas; al registrar la final el campeonato pasa a `FINALIZADO`.
+
+Consultas públicas: `GET /api/campeonatos/{id}/equipos | partidos | posiciones | goleadores`
+(el teléfono del delegado solo se muestra con sesión).
+
+## Respuestas de error
+```json
+{ "timestamp": "...", "status": 400, "error": "Bad Request",
+  "mensaje": "Hay errores de validacion en la solicitud",
+  "ruta": "/api/canchas", "errores": { "precioHora": "El precio por hora debe ser mayor a 0" } }
+```
+Códigos: 400 validación / regla de negocio, 401 credenciales o token, 404 no existe,
+409 conflicto (horario cruzado, cancha no disponible, cancha con reservas, inscripciones cerradas,
+fixture o llaves ya generados, ronda ya cerrada).
+
+## Paginación
+`GET /api/reservas?page=0&size=20&sort=fechaReserva,desc` →
+`{ "contenido": [...], "pagina": 0, "tamanio": 20, "totalElementos": 35, "totalPaginas": 2 }`
