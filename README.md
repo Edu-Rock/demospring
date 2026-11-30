@@ -67,6 +67,13 @@ Las canchas aceptan esos tres campos opcionales en POST/PUT. Si se envía modali
 se usa la de la modalidad (Fútbol 7 = 14 jugadores). Hibernate agrega las columnas `imagen_url`,
 `modalidad` y `capacidad_jugadores` a la tabla `canchas` al arrancar.
 
+## Reportes (requieren JWT)
+- `GET /api/reportes/resumen?desde=2026-11-01&hasta=2026-11-30` → indicadores (ingresos, reservas, horas,
+  % de ocupación, ticket promedio, cancelaciones), ingresos por mes, ocupación por cancha, mapa de calor
+  (día de la semana × hora) y los 10 clientes frecuentes. Las reservas canceladas no suman ingresos.
+- `GET /api/reportes/reservas.csv?desde=...&hasta=...` → detalle de reservas en CSV (`;`, UTF-8 con BOM para Excel).
+- Período máximo: 366 días. Ocupación = horas reservadas / (canchas × horas de atención × días).
+
 ## Cambios de estado con PATCH (requieren JWT)
 Cambian **solo el estado**, sin reenviar el recurso completo (PUT reemplaza todo; PATCH modifica una parte).
 Cuerpo: `{"estado": "..."}`.

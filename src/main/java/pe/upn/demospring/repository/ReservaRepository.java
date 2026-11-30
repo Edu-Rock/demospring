@@ -54,6 +54,11 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
             @Param("hoy") LocalDate hoy,
             @Param("ahora") LocalTime ahora);
 
+    /** Todas las reservas (incluidas canceladas) entre dos fechas, con su cancha. Para reportes. */
+    @Query("SELECT r FROM Reserva r JOIN FETCH r.cancha WHERE r.fechaReserva BETWEEN :desde AND :hasta " +
+           "ORDER BY r.fechaReserva ASC, r.horaInicio ASC")
+    List<Reserva> buscarPorRango(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
     /** Reservas activas de todas las canchas en una fecha (para el resumen del día, una sola consulta). */
     @Query("SELECT r FROM Reserva r JOIN FETCH r.cancha WHERE r.fechaReserva = :fecha " +
            "AND r.estadoReserva <> 'CANCELADA' ORDER BY r.horaInicio ASC")
