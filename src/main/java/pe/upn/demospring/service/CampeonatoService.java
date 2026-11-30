@@ -66,6 +66,24 @@ public class CampeonatoService {
         return CampeonatoResponse.de(campeonatoRepository.save(campeonato));
     }
 
+    /**
+     * PATCH: el único cambio manual de estado permitido es CANCELADO.
+     * INSCRIPCIONES → EN_CURSO (fixture) y EN_CURSO → FINALIZADO (final) los hace el sistema.
+     */
+    public CampeonatoResponse cambiarEstado(Long id, String estado) {
+        Campeonato campeonato = buscar(id);
+        EstadoCampeonato nuevo = EstadoCampeonato.desde(estado, null);
+        if (nuevo != EstadoCampeonato.CANCELADO) {
+            throw new IllegalArgumentException("Solo se puede cambiar manualmente a CANCELADO: "
+                    + "los demas estados los asigna el sistema (fixture y final)");
+        }
+        if (EstadoCampeonato.FINALIZADO.name().equals(campeonato.getEstado())) {
+            throw new IllegalStateException("Un campeonato FINALIZADO no se puede cancelar");
+        }
+        campeonato.cambiarEstado(nuevo.name());
+        return CampeonatoResponse.de(campeonatoRepository.save(campeonato));
+    }
+
     /** Elimina el campeonato con todo lo que depende de él (partidos y goles, equipos y jugadores). */
     public void eliminarCampeonato(Long id) {
         Campeonato campeonato = buscar(id);

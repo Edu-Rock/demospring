@@ -89,6 +89,11 @@ public class Reserva {
         this.estadoReserva = estadoReserva;
     }
 
+    /** Cambio parcial (PATCH): solo el estado. */
+    public void cambiarEstado(String estadoReserva) {
+        this.estadoReserva = estadoReserva;
+    }
+
     public Long getId() {
         return id;
     }
