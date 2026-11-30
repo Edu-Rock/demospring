@@ -58,6 +58,25 @@ Enviarlo en la cabecera `Authorization: Bearer <token>`.
 - El **total a pagar** lo calcula el backend: horas × precio por hora (S/).
 - Una reserva `CANCELADA` libera su horario.
 
+## Disponibilidad del día (tarjetas de inicio, público)
+`GET /api/canchas/disponibilidad?fecha=2026-12-05` (sin fecha = hoy en Lima). Una sola llamada devuelve, por cancha:
+`horasTotales`, `horasReservadas`, `horasLibres` (si es hoy, sin contar horarios pasados), `proximoLibre`,
+además de `imagenUrl`, `modalidad` (FUTBOL_5 … FUTBOL_11) y `capacidadJugadores`. No expone datos de clientes.
+
+Las canchas aceptan esos tres campos opcionales en POST/PUT. Si se envía modalidad sin capacidad,
+se usa la de la modalidad (Fútbol 7 = 14 jugadores). Hibernate agrega las columnas `imagen_url`,
+`modalidad` y `capacidad_jugadores` a la tabla `canchas` al arrancar.
+
+## Cambios de estado con PATCH (requieren JWT)
+Cambian **solo el estado**, sin reenviar el recurso completo (PUT reemplaza todo; PATCH modifica una parte).
+Cuerpo: `{"estado": "..."}`.
+
+| Endpoint | Reglas |
+|---|---|
+| `PATCH /api/canchas/{id}/estado` | DISPONIBLE, MANTENIMIENTO o INACTIVA. Responde `{cancha, reservasFuturasAfectadas}` para avisar si quedan reservas desde hoy en una cancha que ya no está disponible |
+| `PATCH /api/reservas/{id}/estado` | PENDIENTE, CONFIRMADA o CANCELADA. Cancelar libera el horario. Reactivar una cancelada vuelve a validar: horario no pasado, cancha DISPONIBLE y sin cruces (409) |
+| `PATCH /api/campeonatos/{id}/estado` | Solo CANCELADO (400 para otros). Un campeonato FINALIZADO no se cancela (409). EN_CURSO y FINALIZADO los asigna el sistema |
+
 ## Campeonatos (fase de grupos + eliminatoria)
 Formato según la cantidad de equipos inscritos; **clasifican los 2 primeros de cada grupo**:
 

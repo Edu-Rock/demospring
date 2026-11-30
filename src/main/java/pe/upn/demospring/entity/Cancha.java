@@ -27,6 +27,16 @@ public class Cancha {
     @Column(name = "estado", length = 30)
     private String estado;
 
+    // ---- Detalles opcionales para las tarjetas de disponibilidad (fase 3) ----
+    @Column(name = "imagen_url", length = 500)
+    private String imagenUrl;
+
+    @Column(name = "modalidad", length = 20)
+    private String modalidad;
+
+    @Column(name = "capacidad_jugadores")
+    private Integer capacidadJugadores;
+
     protected Cancha() {
     }
 
@@ -41,6 +51,30 @@ public class Cancha {
         this.nombre = nombre;
         this.tipoGrass = tipoGrass;
         this.precioHora = precioHora;
+        this.estado = estado;
+    }
+
+    /** Foto, modalidad y capacidad (todos opcionales). */
+    public void actualizarDetalles(String imagenUrl, String modalidad, Integer capacidadJugadores) {
+        this.imagenUrl = imagenUrl;
+        this.modalidad = modalidad;
+        this.capacidadJugadores = capacidadJugadores;
+    }
+
+    public String getImagenUrl() {
+        return imagenUrl;
+    }
+
+    public String getModalidad() {
+        return modalidad;
+    }
+
+    public Integer getCapacidadJugadores() {
+        return capacidadJugadores;
+    }
+
+    /** Cambio parcial (PATCH): solo el estado. */
+    public void cambiarEstado(String estado) {
         this.estado = estado;
     }
 

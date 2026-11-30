@@ -9,6 +9,9 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.Comparator;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pe.upn.demospring.dto.DisponibilidadResponse;
 import pe.upn.demospring.dto.DisponibilidadResponse.Bloque;
+import pe.upn.demospring.dto.DisponibilidadDiaResponse;
 import pe.upn.demospring.dto.PageResponse;
 import pe.upn.demospring.dto.ReservaRequest;
 import pe.upn.demospring.dto.ReservaResponse;
@@ -88,6 +92,44 @@ public class ReservaService {
                 cancha.getPrecioHora(), fecha, horaApertura, horaCierre, ocupados, libres);
     }
 
+    /**
+     * Resumen del día de TODAS las canchas (tarjetas de la página de inicio), en dos consultas.
+     * Si la fecha es hoy, los bloques que ya empezaron no cuentan como libres.
+     */
+    @Transactional(readOnly = true)
+    public List<DisponibilidadDiaResponse> resumenDelDia(LocalDate fecha) {
+        LocalDateTime ahora = LocalDateTime.now(ZONA_PERU);
+        Map<Long, List<Bloque>> ocupadosPorCancha = reservaRepository.buscarActivasPorFecha(fecha).stream()
+                .collect(Collectors.groupingBy(r -> r.getCancha().getId(),
+                        Collectors.mapping(r -> new Bloque(r.getHoraInicio(), r.getHoraFin()), Collectors.toList())));
+        int horasTotales = (int) Duration.between(horaApertura, horaCierre).toHours();
+
+        return canchaRepository.findAll().stream()
+                .sorted(Comparator.comparing(Cancha::getNombre, String.CASE_INSENSITIVE_ORDER))
+                .map(cancha -> {
+                    List<Bloque> ocupados = ocupadosPorCancha.getOrDefault(cancha.getId(), List.of());
+                    int horasReservadas = 0;
+                    int horasLibres = 0;
+                    LocalTime proximoLibre = null;
+                    boolean disponible = EstadoCancha.DISPONIBLE.name().equalsIgnoreCase(cancha.getEstado());
+                    for (LocalTime inicio = horaApertura; inicio.isBefore(horaCierre); inicio = inicio.plusHours(1)) {
+                        LocalTime fin = inicio.plusHours(1);
+                        if (seCruzaConAlguno(inicio, fin, ocupados)) {
+                            horasReservadas++;
+                        } else if (disponible && !LocalDateTime.of(fecha, inicio).isBefore(ahora)) {
+                            horasLibres++;
+                            if (proximoLibre == null) {
+                                proximoLibre = inicio;
+                            }
+                        }
+                    }
+                    return new DisponibilidadDiaResponse(cancha.getId(), cancha.getNombre(), cancha.getTipoGrass(),
+                            cancha.getPrecioHora(), cancha.getEstado(), cancha.getImagenUrl(), cancha.getModalidad(),
+                            cancha.getCapacidadJugadores(), fecha, horasTotales, horasReservadas, horasLibres, proximoLibre);
+                })
+                .toList();
+    }
+
     public ReservaResponse crearReserva(ReservaRequest solicitud) {
         validarHorario(solicitud.horaInicio(), solicitud.horaFin());
         validarQueNoEsPasado(solicitud.fechaReserva(), solicitud.horaInicio());
@@ -149,6 +191,34 @@ public class ReservaService {
                 solicitud.horaFin(),
                 calcularTotal(cancha, solicitud.horaInicio(), solicitud.horaFin()),
                 estado);
+        return ReservaResponse.de(reservaRepository.save(reserva));
+    }
+
+    /**
+     * PATCH: cambia solo el estado.
+     * - Cancelar siempre se puede y libera el horario.
+     * - Reactivar una reserva CANCELADA vuelve a validar todo: que no sea un horario pasado,
+     *   que la cancha esté DISPONIBLE y que nadie haya ocupado ese horario mientras tanto (409).
+     */
+    public ReservaResponse cambiarEstado(Long id, String estado) {
+        Reserva reserva = buscar(id);
+        EstadoReserva nuevo = EstadoReserva.desde(estado, null);
+        EstadoReserva actual = EstadoReserva.desde(reserva.getEstadoReserva(), EstadoReserva.CONFIRMADA);
+
+        if (actual == EstadoReserva.CANCELADA && nuevo != EstadoReserva.CANCELADA) {
+            if (LocalDateTime.of(reserva.getFechaReserva(), reserva.getHoraInicio()).isBefore(LocalDateTime.now(ZONA_PERU))) {
+                throw new IllegalArgumentException("No se puede reactivar una reserva de un horario que ya paso");
+            }
+            Cancha cancha = buscarCanchaConBloqueo(reserva.getCancha().getId());
+            validarCanchaDisponible(cancha);
+            List<Reserva> cruces = reservaRepository.verificarCruceHorarioExcluyendo(
+                    cancha.getId(), id, reserva.getFechaReserva(), reserva.getHoraInicio(), reserva.getHoraFin());
+            if (!cruces.isEmpty()) {
+                throw new IllegalStateException("No se puede reactivar: " + MSG_CRUCE.toLowerCase());
+            }
+        }
+
+        reserva.cambiarEstado(nuevo.name());
         return ReservaResponse.de(reservaRepository.save(reserva));
     }
 

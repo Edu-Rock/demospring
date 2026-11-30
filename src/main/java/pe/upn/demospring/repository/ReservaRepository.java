@@ -45,6 +45,20 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
             @Param("horaInicio") LocalTime horaInicio,
             @Param("horaFin") LocalTime horaFin);
 
+    /** Reservas activas (no canceladas) de una cancha desde ahora en adelante. */
+    @Query("SELECT COUNT(r) FROM Reserva r WHERE r.cancha.id = :idCancha " +
+           "AND r.estadoReserva <> 'CANCELADA' " +
+           "AND (r.fechaReserva > :hoy OR (r.fechaReserva = :hoy AND r.horaInicio >= :ahora))")
+    long contarActivasFuturas(
+            @Param("idCancha") Long idCancha,
+            @Param("hoy") LocalDate hoy,
+            @Param("ahora") LocalTime ahora);
+
+    /** Reservas activas de todas las canchas en una fecha (para el resumen del día, una sola consulta). */
+    @Query("SELECT r FROM Reserva r JOIN FETCH r.cancha WHERE r.fechaReserva = :fecha " +
+           "AND r.estadoReserva <> 'CANCELADA' ORDER BY r.horaInicio ASC")
+    List<Reserva> buscarActivasPorFecha(@Param("fecha") LocalDate fecha);
+
     /** Reservas activas (no canceladas) de una cancha en una fecha, ordenadas por hora. */
     @Query("SELECT r FROM Reserva r WHERE r.cancha.id = :idCancha " +
            "AND r.fechaReserva = :fecha " +

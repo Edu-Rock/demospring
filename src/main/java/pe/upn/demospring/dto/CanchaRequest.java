@@ -1,7 +1,10 @@
 package pe.upn.demospring.dto;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
@@ -19,5 +22,22 @@ public record CanchaRequest(
         Double precioHora,
 
         @Size(max = 30, message = "El estado no puede superar los 30 caracteres")
-        String estado) {
+        String estado,
+
+        // ---- Opcionales (fase 3: tarjetas de disponibilidad) ----
+        @Size(max = 500, message = "La URL de la imagen no puede superar los 500 caracteres")
+        @Pattern(regexp = "^$|^https?://.+", message = "La imagen debe ser una URL que empiece con http:// o https://")
+        String imagenUrl,
+
+        @Size(max = 20, message = "La modalidad no puede superar los 20 caracteres")
+        String modalidad,
+
+        @Min(value = 2, message = "La capacidad minima es de 2 jugadores")
+        @Max(value = 30, message = "La capacidad maxima es de 30 jugadores")
+        Integer capacidadJugadores) {
+
+    /** Compatibilidad: la forma anterior (sin detalles) sigue funcionando. */
+    public CanchaRequest(String nombre, String tipoGrass, Double precioHora, String estado) {
+        this(nombre, tipoGrass, precioHora, estado, null, null, null);
+    }
 }
