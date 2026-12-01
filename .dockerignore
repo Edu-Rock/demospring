@@ -1,0 +1,9 @@
+# No se copian a la imagen: secretos, compilados y archivos del editor
+.env
+target/
+.git/
+.github/
+.vscode/
+.idea/
+*.log
+HELP.md

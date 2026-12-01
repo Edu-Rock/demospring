@@ -1,12 +1,14 @@
 package pe.upn.demospring;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -92,7 +94,8 @@ class DisponibilidadDiaTests {
         CanchaResponse c = canchaService.crearCancha(new CanchaRequest("Cancha Hoy", "SINTETICO", 80.0, null));
         DisponibilidadDiaResponse d = resumen(LocalDate.now(LIMA), c.id());
         if (d.proximoLibre() != null) {
-            assertTrue(d.proximoLibre().isAfter(LocalTime.now(LIMA).minusHours(1)));
+            // Se compara con la hora en punto actual (sin restar horas: a las 00:08, "ahora - 1 h" daba 23:08 del dia anterior)
+            assertFalse(d.proximoLibre().isBefore(LocalTime.now(LIMA).truncatedTo(ChronoUnit.HOURS)));
         }
         List<DisponibilidadDiaResponse> todas = reservaService.resumenDelDia(LocalDate.now(LIMA));
         assertTrue(todas.stream().allMatch(x -> x.horasLibres() + x.horasReservadas() <= x.horasTotales()));
