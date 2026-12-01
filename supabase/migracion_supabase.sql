@@ -125,3 +125,22 @@ CREATE INDEX IF NOT EXISTS idx_comunicados_portada ON public.comunicados (fijado
 
 -- Verificacion:
 -- SELECT id_comunicado, tipo, fijado, automatico, titulo, vence_el, referencia FROM public.comunicados ORDER BY id_comunicado DESC;
+
+-- =====================================================================
+-- 13) Inscripcion en linea de equipos. Spring Boot crea las tablas
+--     solicitudes_inscripcion y solicitud_jugadores y la columna
+--     campeonatos.modo_inscripcion (ddl-auto=update). Despues ejecutar:
+-- =====================================================================
+ALTER TABLE public.solicitudes_inscripcion ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.solicitud_jugadores     ENABLE ROW LEVEL SECURITY;
+
+-- Campeonatos anteriores: inscripcion en linea con aprobacion del administrador
+UPDATE public.campeonatos SET modo_inscripcion = 'APROBACION' WHERE modo_inscripcion IS NULL;
+
+-- Una cuenta solo puede tener una solicitud activa (pendiente o aprobada) por campeonato
+CREATE UNIQUE INDEX IF NOT EXISTS uq_solicitud_activa_por_cuenta
+    ON public.solicitudes_inscripcion (id_campeonato, id_usuario)
+    WHERE estado IN ('PENDIENTE', 'APROBADA');
+
+-- Verificacion:
+-- SELECT id_solicitud, id_campeonato, nombre_equipo, estado, id_equipo FROM public.solicitudes_inscripcion ORDER BY 1 DESC;

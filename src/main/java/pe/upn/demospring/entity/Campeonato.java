@@ -4,6 +4,8 @@ import java.time.LocalDate;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -36,6 +38,11 @@ public class Campeonato {
     @Column(name = "campeon", length = 100)
     private String campeon;
 
+    /** Inscripcion en linea: APROBACION (por defecto) o DIRECTA. null en campeonatos antiguos = APROBACION. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "modo_inscripcion", length = 20)
+    private ModoInscripcion modoInscripcion;
+
     protected Campeonato() {
     }
 
@@ -53,6 +60,14 @@ public class Campeonato {
         this.fechaFin = fechaFin;
         this.premio = premio;
         this.estado = estado;
+    }
+
+    public void cambiarModoInscripcion(ModoInscripcion modo) {
+        this.modoInscripcion = modo;
+    }
+
+    public ModoInscripcion getModoInscripcion() {
+        return modoInscripcion == null ? ModoInscripcion.APROBACION : modoInscripcion;
     }
 
     public void cambiarEstado(String estado) {

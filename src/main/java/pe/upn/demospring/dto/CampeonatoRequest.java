@@ -21,5 +21,14 @@ public record CampeonatoRequest(
         Double premio,
 
         @Size(max = 30, message = "El estado no puede superar los 30 caracteres")
-        String estado) {
+        String estado,
+
+        /** Inscripcion en linea: APROBACION (por defecto) o DIRECTA. */
+        @Size(max = 20, message = "El modo de inscripcion no puede superar los 20 caracteres")
+        String modoInscripcion) {
+
+    /** Compatibilidad: sin modo de inscripcion (se usa APROBACION o se mantiene el actual). */
+    public CampeonatoRequest(String nombre, LocalDate fechaInicio, LocalDate fechaFin, Double premio, String estado) {
+        this(nombre, fechaInicio, fechaFin, premio, estado, null);
+    }
 }

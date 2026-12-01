@@ -58,6 +58,7 @@ El rol viaja en el claim `roles` del JWT.
 | GET `/api/comunicados` (vigentes de la portada) | Público |
 | `/api/auth/**` | Público |
 | GET / POST `/api/mis-reservas`, PATCH `/api/mis-reservas/{id}/cancelar`, POST `/api/mis-reservas/{id}/pagar-yape` | `CLIENTE` o `ADMIN` |
+| GET / POST `/api/mis-inscripciones`, PATCH `/api/mis-inscripciones/{id}/retirar` | `CLIENTE` o `ADMIN` |
 | Todo lo demás (POST/PUT/PATCH/DELETE, GET `/api/reservas`, `/api/reportes/**`) | Solo `ADMIN` |
 
 Sin token → **401**. Con token de `CLIENTE` en una ruta de administración → **403**.
@@ -113,6 +114,18 @@ y `POR_COBRAR` (reservas pendientes sin pago). El CSV incluye la columna `metodo
   (día de la semana × hora) y los 10 clientes frecuentes. Las reservas canceladas no suman ingresos.
 - `GET /api/reportes/reservas.csv?desde=...&hasta=...` → detalle de reservas en CSV (`;`, UTF-8 con BOM para Excel).
 - Período máximo: 366 días. Ocupación = horas reservadas / (canchas × horas de atención × días).
+
+## Inscripción en línea de equipos
+Cada campeonato tiene `modoInscripcion` (lo elige el administrador al crearlo o editarlo):
+- `APROBACION` (por defecto): el cliente envía la solicitud y queda `PENDIENTE` hasta que el administrador la aprueba o la rechaza.
+- `DIRECTA`: el equipo queda inscrito al instante.
+
+Cliente con Google: `POST /api/mis-inscripciones` con `{idCampeonato, nombreEquipo, telefono, jugadores:[{nombre, numeroCamiseta}]}`
+(el delegado es la persona de la cuenta), `GET /api/mis-inscripciones`, `PATCH /api/mis-inscripciones/{id}/retirar` (solo pendientes).
+Administrador: `GET /api/solicitudes-inscripcion?idCampeonato=1&estado=PENDIENTE`, `PATCH /{id}/aprobar` (crea el equipo),
+`PATCH /{id}/rechazar` con `{"motivo":"..."}`.
+Reglas (409): inscripciones abiertas, máximo 16 equipos, nombre único (también frente a solicitudes pendientes) y una
+inscripción activa por cuenta en cada campeonato. Al aprobarse se usa la misma lógica que la inscripción del administrador.
 
 ## Comunicados y avisos automáticos
 - `GET /api/comunicados` (público): vigentes, fijados primero (máx. 20).

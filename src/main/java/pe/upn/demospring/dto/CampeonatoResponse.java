@@ -11,10 +11,12 @@ public record CampeonatoResponse(
         LocalDate fechaFin,
         Double premio,
         String estado,
-        String campeon) {
+        String campeon,
+        /** APROBACION o DIRECTA (inscripcion en linea). */
+        String modoInscripcion) {
 
     public static CampeonatoResponse de(Campeonato c) {
         return new CampeonatoResponse(c.getId(), c.getNombre(), c.getFechaInicio(), c.getFechaFin(),
-                c.getPremio(), c.getEstado(), c.getCampeon());
+                c.getPremio(), c.getEstado(), c.getCampeon(), c.getModoInscripcion().name());
     }
 }

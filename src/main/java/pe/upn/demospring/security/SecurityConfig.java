@@ -46,6 +46,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/comunicados").permitAll()
                         // Reservas propias del cliente que entro con Google (y del admin)
                         .requestMatchers("/api/mis-reservas/**").hasAnyRole("CLIENTE", "ADMIN")
+                        // Inscripcion en linea de equipos del cliente que entro con Google (y del admin)
+                        .requestMatchers("/api/mis-inscripciones/**").hasAnyRole("CLIENTE", "ADMIN")
                         // Todo lo demas (escrituras, listado de reservas, reportes): solo ADMIN
                         .anyRequest().hasRole("ADMIN"))
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(convertidorDeRoles())));

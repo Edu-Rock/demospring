@@ -10,6 +10,7 @@ import pe.upn.demospring.dto.CampeonatoResponse;
 import pe.upn.demospring.dto.PageResponse;
 import pe.upn.demospring.entity.Campeonato;
 import pe.upn.demospring.entity.EstadoCampeonato;
+import pe.upn.demospring.entity.ModoInscripcion;
 import pe.upn.demospring.evento.CampeonatoCreadoEvento;
 import pe.upn.demospring.exception.ResourceNotFoundException;
 import pe.upn.demospring.repository.CampeonatoRepository;
@@ -51,6 +52,7 @@ public class CampeonatoService {
                 solicitud.premio(),
                 // Un campeonato nuevo empieza abierto a inscripciones
                 EstadoCampeonato.desde(solicitud.estado(), EstadoCampeonato.INSCRIPCIONES).name());
+        campeonato.cambiarModoInscripcion(ModoInscripcion.desde(solicitud.modoInscripcion(), ModoInscripcion.APROBACION));
         Campeonato guardado = campeonatoRepository.save(campeonato);
         // Aviso automatico en la portada (lo publica AvisosAutomaticos)
         if (EstadoCampeonato.INSCRIPCIONES.name().equals(guardado.getEstado())) {
@@ -73,6 +75,8 @@ public class CampeonatoService {
                 solicitud.fechaFin(),
                 solicitud.premio(),
                 estado);
+        campeonato.cambiarModoInscripcion(
+                ModoInscripcion.desde(solicitud.modoInscripcion(), campeonato.getModoInscripcion()));
         return CampeonatoResponse.de(campeonatoRepository.save(campeonato));
     }
 
