@@ -14,7 +14,8 @@ public record ReporteResponse(
         List<Mes> ingresosPorMes,
         List<PorCancha> porCancha,
         MapaCalor mapaCalor,
-        List<Cliente> clientesFrecuentes) {
+        List<Cliente> clientesFrecuentes,
+        List<PorMetodo> porMetodo) {
 
     /**
      * @param ocupacion        % de horas reservadas sobre las horas disponibles (canchas × horas de atención × días)
@@ -43,6 +44,13 @@ public record ReporteResponse(
      * valores[d][h]: d = 0 lunes … 6 domingo; h = índice dentro de "horas" (08, 09, … 22).
      */
     public record MapaCalor(List<String> dias, List<Integer> horas, List<List<Integer>> valores, int maximo) {
+    }
+
+    /**
+     * Ingresos por medio de pago (reservas no canceladas).
+     * metodo: YAPE, EFECTIVO (cobrado en el recinto o confirmado por el administrador) o POR_COBRAR (PENDIENTE sin pago).
+     */
+    public record PorMetodo(String metodo, long reservas, double ingresos) {
     }
 
     public record Cliente(String nombre, String telefono, long reservas, long horas, double gasto) {

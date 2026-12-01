@@ -3,14 +3,17 @@ package pe.upn.demospring.repository;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
 import pe.upn.demospring.entity.Reserva;
 
 public interface ReservaRepository extends JpaRepository<Reserva, Long> {
@@ -77,4 +80,9 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     @Query("SELECT r FROM Reserva r JOIN FETCH r.cancha WHERE r.usuario.id = :idUsuario " +
            "ORDER BY r.fechaReserva DESC, r.horaInicio DESC")
     List<Reserva> buscarPorUsuario(@Param("idUsuario") Long idUsuario);
+
+    /** Bloquea la reserva mientras se cobra: dos clics seguidos en "Pagar" no generan dos cobros. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Reserva r WHERE r.id = :id")
+    Optional<Reserva> buscarPorIdConBloqueo(@Param("id") Long id);
 }

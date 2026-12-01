@@ -17,8 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import pe.upn.demospring.dto.PagoResponse;
+import pe.upn.demospring.dto.PagoYapeRequest;
 import pe.upn.demospring.dto.ReservaClienteRequest;
 import pe.upn.demospring.dto.ReservaResponse;
+import pe.upn.demospring.service.PagoService;
 import pe.upn.demospring.service.ReservaService;
 
 /**
@@ -31,9 +34,11 @@ import pe.upn.demospring.service.ReservaService;
 @Tag(name = "Mis reservas (cliente)")
 public class MisReservasController {
     private final ReservaService servicio;
+    private final PagoService pagoService;
 
-    public MisReservasController(ReservaService servicio) {
+    public MisReservasController(ReservaService servicio, PagoService pagoService) {
         this.servicio = servicio;
+        this.pagoService = pagoService;
     }
 
     @GetMapping
@@ -54,6 +59,14 @@ public class MisReservasController {
     @Operation(summary = "Cancelar una reserva propia que aun no empieza (409 si ya empezo)")
     public ReservaResponse cancelar(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return servicio.cancelarMiReserva(correo(jwt), id);
+    }
+
+    @PostMapping("/{id}/pagar-yape")
+    @Operation(summary = "Pagar con Yape una reserva propia PENDIENTE. 200 siempre que Mercado Pago responda: "
+            + "revisar 'aprobado' (true = CONFIRMADA). 409 si ya esta pagada o ya empezo")
+    public PagoResponse pagarConYape(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+            @Valid @RequestBody PagoYapeRequest solicitud) {
+        return pagoService.pagarConYape(correo(jwt), id, solicitud.token());
     }
 
     /** El administrador de usuario/clave no tiene correo: sus reservas se gestionan en /api/reservas. */

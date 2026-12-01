@@ -14,6 +14,7 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=<clave del administrador>
 JWT_SECRET=<frase de al menos 32 caracteres>
 ADMIN_EMAILS=<gmail del administrador>,<otro gmail>
+MP_ACCESS_TOKEN=<Access Token de prueba de Mercado Pago>
 # Opcional: GOOGLE_CLIENT_ID=<id>.apps.googleusercontent.com (por defecto, el del proyecto)
 ```
 
@@ -55,7 +56,7 @@ El rol viaja en el claim `roles` del JWT.
 | GET `/api/canchas/**`, `/api/campeonatos/**` | Público |
 | GET `/api/reservas/disponibilidad?idCancha=1&fecha=2026-12-05` | Público |
 | `/api/auth/**` | Público |
-| GET / POST `/api/mis-reservas`, PATCH `/api/mis-reservas/{id}/cancelar` | `CLIENTE` o `ADMIN` |
+| GET / POST `/api/mis-reservas`, PATCH `/api/mis-reservas/{id}/cancelar`, POST `/api/mis-reservas/{id}/pagar-yape` | `CLIENTE` o `ADMIN` |
 | Todo lo demás (POST/PUT/PATCH/DELETE, GET `/api/reservas`, `/api/reportes/**`) | Solo `ADMIN` |
 
 Sin token → **401**. Con token de `CLIENTE` en una ruta de administración → **403**.
@@ -67,6 +68,20 @@ Sin token → **401**. Con token de `CLIENTE` en una ruta de administración →
 - `GET /api/mis-reservas`: solo las reservas del usuario del token.
 - `PATCH /api/mis-reservas/{id}/cancelar`: solo reservas propias que aún no empiezan
   (404 si es de otra persona, 409 si ya empezó o ya estaba cancelada).
+
+### Pago con Yape (Mercado Pago, Checkout API - API de Pagos)
+1. El frontend carga el SDK de Mercado Pago con la **Public Key** y genera un token de un solo uso
+   con el celular y el código de aprobación (OTP) de Yape. El celular y el OTP nunca llegan al backend.
+2. `POST /api/mis-reservas/{id}/pagar-yape` con `{"token":"..."}`: el backend toma el **monto de la reserva**
+   (nunca del navegador) y llama a `POST https://api.mercadopago.com/v1/payments` con
+   `payment_method_id=yape`, `installments=1`, `X-Idempotency-Key` y el `MP_ACCESS_TOKEN` del `.env`.
+3. Respuesta `{aprobado, estado, detalle, mensaje, idPagoMercadoPago, reserva}`. Aprobado → reserva `CONFIRMADA`
+   con `metodoPago=YAPE`. Rechazado → sigue `PENDIENTE` y se puede reintentar. Cada intento queda en la tabla `pagos`.
+4. 409 si la reserva ya está pagada, cancelada o ya empezó. Una reserva pagada con Yape no se cancela desde la web.
+5. Cobro en el recinto: `POST /api/reservas/{id}/pago-efectivo` (solo ADMIN) → `CONFIRMADA` con `metodoPago=EFECTIVO`.
+
+Datos de prueba (credenciales de prueba): código OTP `123456`; celular `111111111` → aprobado;
+`111111112` a `111111118` → distintos rechazos (`cc_rejected_call_for_authorize`, `cc_amount_rate_limit_exceeded`, …).
 
 ## Reglas de negocio
 - **Estados válidos** (se aceptan en minúsculas y se guardan en MAYÚSCULAS):
@@ -89,6 +104,9 @@ se usa la de la modalidad (Fútbol 7 = 14 jugadores). Hibernate agrega las colum
 `modalidad` y `capacidad_jugadores` a la tabla `canchas` al arrancar.
 
 ## Reportes (solo ADMIN)
+`porMetodo` separa los ingresos en `YAPE`, `EFECTIVO` (cobrado en el recinto o confirmado por el administrador)
+y `POR_COBRAR` (reservas pendientes sin pago). El CSV incluye la columna `metodo_pago`.
+
 - `GET /api/reportes/resumen?desde=2026-11-01&hasta=2026-11-30` → indicadores (ingresos, reservas, horas,
   % de ocupación, ticket promedio, cancelaciones), ingresos por mes, ocupación por cancha, mapa de calor
   (día de la semana × hora) y los 10 clientes frecuentes. Las reservas canceladas no suman ingresos.

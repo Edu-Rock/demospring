@@ -26,6 +26,7 @@ import pe.upn.demospring.dto.DisponibilidadResponse;
 import pe.upn.demospring.dto.ReservaRequest;
 import pe.upn.demospring.dto.ReservaResponse;
 import pe.upn.demospring.dto.PageResponse;
+import pe.upn.demospring.service.PagoService;
 import pe.upn.demospring.service.ReservaService;
 
 @RestController
@@ -33,9 +34,11 @@ import pe.upn.demospring.service.ReservaService;
 @Tag(name = "Reservas")
 public class ReservaController {
     private final ReservaService servicio;
+    private final PagoService pagoService;
 
-    public ReservaController(ReservaService servicio) {
+    public ReservaController(ReservaService servicio, PagoService pagoService) {
         this.servicio = servicio;
+        this.pagoService = pagoService;
     }
 
     @GetMapping
@@ -76,6 +79,12 @@ public class ReservaController {
     @Operation(summary = "Cambiar solo el estado (PENDIENTE, CONFIRMADA, CANCELADA). Reactivar revisa cruces (409)")
     public ReservaResponse cambiarEstado(@PathVariable Long id, @Valid @RequestBody EstadoRequest solicitud) {
         return servicio.cambiarEstado(id, solicitud.estado());
+    }
+
+    @PostMapping("/{id}/pago-efectivo")
+    @Operation(summary = "Registrar que el cliente pago en efectivo en el recinto: la reserva queda CONFIRMADA (409 si ya estaba pagada o cancelada)")
+    public ReservaResponse registrarPagoEfectivo(@PathVariable Long id) {
+        return pagoService.registrarEfectivo(id);
     }
 
     @DeleteMapping("/{id}")

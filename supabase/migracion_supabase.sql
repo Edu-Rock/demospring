@@ -97,3 +97,19 @@ CREATE INDEX IF NOT EXISTS idx_reservas_usuario ON public.reservas (id_usuario);
 
 -- Verificacion:
 -- SELECT id_usuario, email, nombre, rol, ultimo_acceso FROM public.usuarios ORDER BY id_usuario;
+
+-- =====================================================================
+-- 11) Pagos con Yape (fase 6): tabla pagos y columna reservas.metodo_pago.
+--     Spring Boot las crea solo (ddl-auto=update). Despues de arrancar
+--     el backend una vez con la nueva version, ejecutar:
+-- =====================================================================
+ALTER TABLE public.pagos ENABLE ROW LEVEL SECURITY;
+
+-- Solo valores conocidos en el metodo de pago
+ALTER TABLE public.reservas DROP CONSTRAINT IF EXISTS chk_reservas_metodo_pago;
+ALTER TABLE public.reservas
+    ADD CONSTRAINT chk_reservas_metodo_pago CHECK (metodo_pago IS NULL OR metodo_pago IN ('YAPE', 'EFECTIVO'));
+
+-- Verificacion:
+-- SELECT p.id_pago, p.id_reserva, p.metodo, p.monto, p.estado, p.detalle, p.id_externo, p.fecha_pago
+-- FROM public.pagos p ORDER BY p.id_pago DESC;

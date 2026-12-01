@@ -15,7 +15,9 @@ public record ReservaResponse(
         LocalTime horaInicio,
         LocalTime horaFin,
         Double totalPago,
-        String estadoReserva) {
+        String estadoReserva,
+        /** YAPE, EFECTIVO o null si todavia no se pago. */
+        String metodoPago) {
 
     public static ReservaResponse de(Reserva r) {
         return new ReservaResponse(
@@ -28,6 +30,7 @@ public record ReservaResponse(
                 r.getHoraInicio(),
                 r.getHoraFin(),
                 r.getTotalPago(),
-                r.getEstadoReserva());
+                r.getEstadoReserva(),
+                r.getMetodoPago() == null ? null : r.getMetodoPago().name());
     }
 }

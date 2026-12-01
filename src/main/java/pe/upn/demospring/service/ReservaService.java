@@ -29,6 +29,7 @@ import pe.upn.demospring.dto.ReservaResponse;
 import pe.upn.demospring.entity.Cancha;
 import pe.upn.demospring.entity.EstadoCancha;
 import pe.upn.demospring.entity.EstadoReserva;
+import pe.upn.demospring.entity.MetodoPago;
 import pe.upn.demospring.entity.Reserva;
 import pe.upn.demospring.entity.Usuario;
 import pe.upn.demospring.exception.ResourceNotFoundException;
@@ -186,6 +187,10 @@ public class ReservaService {
         }
         if (!LocalDateTime.of(reserva.getFechaReserva(), reserva.getHoraInicio()).isAfter(LocalDateTime.now(ZONA_PERU))) {
             throw new IllegalStateException("No se puede cancelar una reserva que ya empezo o ya paso");
+        }
+        if (reserva.getMetodoPago() == MetodoPago.YAPE) {
+            throw new IllegalStateException(
+                    "Esta reserva ya fue pagada con Yape. Comunicate con el recinto para cancelarla y solicitar la devolucion");
         }
         reserva.cambiarEstado(EstadoReserva.CANCELADA.name());
         return ReservaResponse.de(reservaRepository.save(reserva));

@@ -5,6 +5,8 @@ import java.time.LocalTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
@@ -56,6 +58,11 @@ public class Reserva {
     @JoinColumn(name = "id_usuario", foreignKey = @ForeignKey(name = "fk_reservas_usuario"))
     private Usuario usuario;
 
+    /** Como se pago (YAPE o EFECTIVO). null = todavia no se registra el pago. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "metodo_pago", length = 20)
+    private MetodoPago metodoPago;
+
     protected Reserva() {
     }
 
@@ -102,6 +109,12 @@ public class Reserva {
         this.estadoReserva = estadoReserva;
     }
 
+    /** Pago aprobado: guarda el metodo y la reserva queda CONFIRMADA. */
+    public void registrarPago(MetodoPago metodo) {
+        this.metodoPago = metodo;
+        this.estadoReserva = EstadoReserva.CONFIRMADA.name();
+    }
+
     /** Vincula la reserva con el cliente que la hizo en linea. */
     public void asignarUsuario(Usuario usuario) {
         this.usuario = usuario;
@@ -145,5 +158,9 @@ public class Reserva {
 
     public Usuario getUsuario() {
         return usuario;
+    }
+
+    public MetodoPago getMetodoPago() {
+        return metodoPago;
     }
 }

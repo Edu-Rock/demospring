@@ -25,6 +25,7 @@ import pe.upn.demospring.dto.ReporteResponse.Indicadores;
 import pe.upn.demospring.dto.ReporteResponse.MapaCalor;
 import pe.upn.demospring.dto.ReporteResponse.Mes;
 import pe.upn.demospring.dto.ReporteResponse.PorCancha;
+import pe.upn.demospring.dto.ReporteResponse.PorMetodo;
 import pe.upn.demospring.entity.Cancha;
 import pe.upn.demospring.entity.EstadoReserva;
 import pe.upn.demospring.entity.Reserva;
@@ -106,14 +107,14 @@ public class ReporteService {
                 .toList();
 
         return new ReporteResponse(desde, hasta, indicadores, meses, porCancha, mapaCalor(activas),
-                clientesFrecuentes(activas));
+                clientesFrecuentes(activas), porMetodo(activas));
     }
 
     /** CSV con el detalle de reservas del período (incluye canceladas). Con BOM para que Excel lea las tildes. */
     public String csv(LocalDate desde, LocalDate hasta) {
         validarRango(desde, hasta);
         StringBuilder sb = new StringBuilder("﻿");
-        sb.append("id;fecha;hora_inicio;hora_fin;horas;cancha;cliente;telefono;total;estado\n");
+        sb.append("id;fecha;hora_inicio;hora_fin;horas;cancha;cliente;telefono;total;estado;metodo_pago\n");
         for (Reserva r : reservaRepository.buscarPorRango(desde, hasta)) {
             sb.append(r.getId()).append(';')
                     .append(r.getFechaReserva()).append(';')
@@ -124,12 +125,38 @@ public class ReporteService {
                     .append(celda(r.getClienteNombre())).append(';')
                     .append(celda(r.getClienteTelefono())).append(';')
                     .append(String.format(Locale.ROOT, "%.2f", r.getTotalPago())).append(';')
-                    .append(r.getEstadoReserva()).append('\n');
+                    .append(r.getEstadoReserva()).append(';')
+                    .append(metodo(r)).append('\n');
         }
         return sb.toString();
     }
 
     // ------------------------------------------------------------------
+
+    /**
+     * Yape vs efectivo (fase 6). Las reservas CONFIRMADAS sin pago registrado son las que el administrador
+     * anoto antes de esta version o confirmo en el recinto: se cuentan como EFECTIVO.
+     * Las PENDIENTES sin pago son POR_COBRAR.
+     */
+    private List<PorMetodo> porMetodo(List<Reserva> activas) {
+        Map<String, List<Reserva>> grupos = activas.stream().collect(Collectors.groupingBy(ReporteService::metodo));
+        return List.of("YAPE", "EFECTIVO", "POR_COBRAR").stream()
+                .map(m -> {
+                    List<Reserva> rs = grupos.getOrDefault(m, List.of());
+                    return new PorMetodo(m, rs.size(), redondear(rs.stream().mapToDouble(Reserva::getTotalPago).sum()));
+                })
+                .toList();
+    }
+
+    private static String metodo(Reserva r) {
+        if (r.getMetodoPago() != null) {
+            return r.getMetodoPago().name();
+        }
+        if (esCancelada(r)) {
+            return "SIN_PAGO";
+        }
+        return EstadoReserva.PENDIENTE.name().equalsIgnoreCase(r.getEstadoReserva()) ? "POR_COBRAR" : "EFECTIVO";
+    }
 
     private MapaCalor mapaCalor(List<Reserva> activas) {
         List<Integer> horas = new ArrayList<>();
