@@ -15,6 +15,8 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
@@ -40,10 +42,25 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/canchas/**", "/api/campeonatos/**").permitAll()
                         // Disponibilidad de horarios: publica (no expone datos de clientes)
                         .requestMatchers(HttpMethod.GET, "/api/reservas/disponibilidad").permitAll()
-                        // Escrituras y datos personales de reservas: requieren JWT
-                        .anyRequest().authenticated())
-                .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
+                        // Reservas propias del cliente que entro con Google (y del admin)
+                        .requestMatchers("/api/mis-reservas/**").hasAnyRole("CLIENTE", "ADMIN")
+                        // Todo lo demas (escrituras, listado de reservas, reportes): solo ADMIN
+                        .anyRequest().hasRole("ADMIN"))
+                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(convertidorDeRoles())));
         return http.build();
+    }
+
+    /**
+     * Lee el claim "roles" de nuestro JWT (["ADMIN"] o ["CLIENTE"]) y lo convierte
+     * en las autoridades ROLE_ADMIN / ROLE_CLIENTE que usan hasRole(...) y hasAnyRole(...).
+     */
+    static JwtAuthenticationConverter convertidorDeRoles() {
+        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
+        roles.setAuthoritiesClaimName("roles");
+        roles.setAuthorityPrefix("ROLE_");
+        JwtAuthenticationConverter convertidor = new JwtAuthenticationConverter();
+        convertidor.setJwtGrantedAuthoritiesConverter(roles);
+        return convertidor;
     }
 
     @Bean

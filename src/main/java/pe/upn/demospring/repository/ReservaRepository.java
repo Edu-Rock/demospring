@@ -72,4 +72,9 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     List<Reserva> buscarActivasPorCanchaYFecha(
             @Param("idCancha") Long idCancha,
             @Param("fecha") LocalDate fecha);
+
+    /** Reservas de un cliente (Mis reservas), las mas recientes primero, con su cancha. */
+    @Query("SELECT r FROM Reserva r JOIN FETCH r.cancha WHERE r.usuario.id = :idUsuario " +
+           "ORDER BY r.fechaReserva DESC, r.horaInicio DESC")
+    List<Reserva> buscarPorUsuario(@Param("idUsuario") Long idUsuario);
 }

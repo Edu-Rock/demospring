@@ -84,3 +84,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_equipos_campeonato_nombre
 UPDATE public.campeonatos c SET estado = 'INSCRIPCIONES'
 WHERE estado = 'EN_CURSO'
   AND NOT EXISTS (SELECT 1 FROM public.partidos p WHERE p.id_campeonato = c.id_campeonato);
+
+-- =====================================================================
+-- 10) Login con Google (fase 5): tabla usuarios y reservas en linea.
+--     Spring Boot crea la tabla y la columna solo (ddl-auto=update).
+--     Despues de arrancar el backend una vez con la nueva version, ejecutar:
+-- =====================================================================
+ALTER TABLE public.usuarios ENABLE ROW LEVEL SECURITY;
+
+-- Busqueda rapida de "Mis reservas"
+CREATE INDEX IF NOT EXISTS idx_reservas_usuario ON public.reservas (id_usuario);
+
+-- Verificacion:
+-- SELECT id_usuario, email, nombre, rol, ultimo_acceso FROM public.usuarios ORDER BY id_usuario;

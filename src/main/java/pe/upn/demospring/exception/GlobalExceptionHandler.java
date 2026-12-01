@@ -79,6 +79,12 @@ public class GlobalExceptionHandler {
         return construir(HttpStatus.UNAUTHORIZED, "Usuario o contrasena incorrectos", req, null);
     }
 
+    /** Token de Google falso, vencido o de otra aplicacion. */
+    @ExceptionHandler(TokenGoogleInvalidoException.class)
+    public ResponseEntity<ApiError> manejarTokenGoogle(TokenGoogleInvalidoException ex, HttpServletRequest req) {
+        return construir(HttpStatus.UNAUTHORIZED, ex.getMessage(), req, null);
+    }
+
     /** Respeta el estado de las excepciones propias de Spring (404 ruta, 405 metodo, 415 media type...). */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> manejarGenerico(Exception ex, HttpServletRequest req) {

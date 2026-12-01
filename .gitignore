@@ -35,3 +35,6 @@ build/
 ### Secretos y logs ###
 .env
 app-run.log
+
+### Credenciales de Google ###
+client_secret*.json

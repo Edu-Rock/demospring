@@ -13,6 +13,8 @@ DB_PASSWORD=<contraseña de Supabase>
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=<clave del administrador>
 JWT_SECRET=<frase de al menos 32 caracteres>
+ADMIN_EMAILS=<gmail del administrador>,<otro gmail>
+# Opcional: GOOGLE_CLIENT_ID=<id>.apps.googleusercontent.com (por defecto, el del proyecto)
 ```
 
 - **Con `.env`** → se conecta a PostgreSQL en Supabase.
@@ -37,15 +39,34 @@ en el SQL Editor: llave foránea, índice, restricción de exclusión GiST contr
 CHECK de horas, RLS y normalización de estados.
 
 ## Autenticación
-`POST /api/auth/login` con `{"username":"admin","password":"..."}` devuelve un JWT.
-Enviarlo en la cabecera `Authorization: Bearer <token>`.
+Hay dos formas de obtener el JWT (se envía en la cabecera `Authorization: Bearer <token>`):
+
+1. **Administrador con usuario y clave**: `POST /api/auth/login` con `{"username":"admin","password":"..."}` → rol `ADMIN`.
+2. **Cuenta de Google**: `POST /api/auth/google` con `{"idToken":"<credential del botón de Google>"}`.
+   El backend verifica el token con las llaves públicas de Google (firma, vencimiento, emisor,
+   audiencia = nuestro ID de cliente y correo verificado), crea el usuario en la tabla `usuarios`
+   en su primer ingreso y devuelve nuestro JWT. Rol `ADMIN` si el correo está en `ADMIN_EMAILS`; si no, `CLIENTE`.
+
+La respuesta de ambos es `{token, tipo, expiraEnSegundos, rol, nombre, email, foto}`.
+El rol viaja en el claim `roles` del JWT.
 
 | Endpoint | Acceso |
 |---|---|
 | GET `/api/canchas/**`, `/api/campeonatos/**` | Público |
 | GET `/api/reservas/disponibilidad?idCancha=1&fecha=2026-12-05` | Público |
-| GET `/api/reservas`, `/api/reservas/{id}` | JWT |
-| POST / PUT / DELETE (todos) | JWT |
+| `/api/auth/**` | Público |
+| GET / POST `/api/mis-reservas`, PATCH `/api/mis-reservas/{id}/cancelar` | `CLIENTE` o `ADMIN` |
+| Todo lo demás (POST/PUT/PATCH/DELETE, GET `/api/reservas`, `/api/reportes/**`) | Solo `ADMIN` |
+
+Sin token → **401**. Con token de `CLIENTE` en una ruta de administración → **403**.
+
+### Mis reservas (cliente con Google)
+- `POST /api/mis-reservas` con `{idCancha, clienteTelefono, fechaReserva, horaInicio, horaFin}`:
+  mismas reglas que una reserva normal (409 si se cruza), pero el nombre sale de la cuenta de Google
+  y el estado es `PENDIENTE` (se paga en el recinto; Yape llega en la fase 6).
+- `GET /api/mis-reservas`: solo las reservas del usuario del token.
+- `PATCH /api/mis-reservas/{id}/cancelar`: solo reservas propias que aún no empiezan
+  (404 si es de otra persona, 409 si ya empezó o ya estaba cancelada).
 
 ## Reglas de negocio
 - **Estados válidos** (se aceptan en minúsculas y se guardan en MAYÚSCULAS):
@@ -67,14 +88,14 @@ Las canchas aceptan esos tres campos opcionales en POST/PUT. Si se envía modali
 se usa la de la modalidad (Fútbol 7 = 14 jugadores). Hibernate agrega las columnas `imagen_url`,
 `modalidad` y `capacidad_jugadores` a la tabla `canchas` al arrancar.
 
-## Reportes (requieren JWT)
+## Reportes (solo ADMIN)
 - `GET /api/reportes/resumen?desde=2026-11-01&hasta=2026-11-30` → indicadores (ingresos, reservas, horas,
   % de ocupación, ticket promedio, cancelaciones), ingresos por mes, ocupación por cancha, mapa de calor
   (día de la semana × hora) y los 10 clientes frecuentes. Las reservas canceladas no suman ingresos.
 - `GET /api/reportes/reservas.csv?desde=...&hasta=...` → detalle de reservas en CSV (`;`, UTF-8 con BOM para Excel).
 - Período máximo: 366 días. Ocupación = horas reservadas / (canchas × horas de atención × días).
 
-## Cambios de estado con PATCH (requieren JWT)
+## Cambios de estado con PATCH (solo ADMIN)
 Cambian **solo el estado**, sin reenviar el recurso completo (PUT reemplaza todo; PATCH modifica una parte).
 Cuerpo: `{"estado": "..."}`.
 

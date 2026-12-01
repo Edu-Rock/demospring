@@ -9,6 +9,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.Comparator;
@@ -22,15 +23,18 @@ import pe.upn.demospring.dto.DisponibilidadResponse;
 import pe.upn.demospring.dto.DisponibilidadResponse.Bloque;
 import pe.upn.demospring.dto.DisponibilidadDiaResponse;
 import pe.upn.demospring.dto.PageResponse;
+import pe.upn.demospring.dto.ReservaClienteRequest;
 import pe.upn.demospring.dto.ReservaRequest;
 import pe.upn.demospring.dto.ReservaResponse;
 import pe.upn.demospring.entity.Cancha;
 import pe.upn.demospring.entity.EstadoCancha;
 import pe.upn.demospring.entity.EstadoReserva;
 import pe.upn.demospring.entity.Reserva;
+import pe.upn.demospring.entity.Usuario;
 import pe.upn.demospring.exception.ResourceNotFoundException;
 import pe.upn.demospring.repository.CanchaRepository;
 import pe.upn.demospring.repository.ReservaRepository;
+import pe.upn.demospring.repository.UsuarioRepository;
 
 @Service
 @Transactional
@@ -40,16 +44,19 @@ public class ReservaService {
 
     private final ReservaRepository reservaRepository;
     private final CanchaRepository canchaRepository;
+    private final UsuarioRepository usuarioRepository;
     private final LocalTime horaApertura;
     private final LocalTime horaCierre;
 
     public ReservaService(
             ReservaRepository reservaRepository,
             CanchaRepository canchaRepository,
+            UsuarioRepository usuarioRepository,
             @Value("${app.reservas.hora-apertura:08:00}") String horaApertura,
             @Value("${app.reservas.hora-cierre:23:00}") String horaCierre) {
         this.reservaRepository = reservaRepository;
         this.canchaRepository = canchaRepository;
+        this.usuarioRepository = usuarioRepository;
         this.horaApertura = LocalTime.parse(horaApertura.trim());
         this.horaCierre = LocalTime.parse(horaCierre.trim());
     }
@@ -131,33 +138,56 @@ public class ReservaService {
     }
 
     public ReservaResponse crearReserva(ReservaRequest solicitud) {
-        validarHorario(solicitud.horaInicio(), solicitud.horaFin());
-        validarQueNoEsPasado(solicitud.fechaReserva(), solicitud.horaInicio());
         EstadoReserva estado = EstadoReserva.desde(solicitud.estadoReserva(), EstadoReserva.CONFIRMADA);
+        Reserva reserva = construirReserva(solicitud.idCancha(), solicitud.clienteNombre().trim(),
+                solicitud.clienteTelefono(), solicitud.fechaReserva(), solicitud.horaInicio(), solicitud.horaFin(),
+                estado);
+        return ReservaResponse.de(reservaRepository.save(reserva));
+    }
 
-        // Bloquea la cancha para que dos reservas simultaneas no se crucen
-        Cancha cancha = buscarCanchaConBloqueo(solicitud.idCancha());
-        if (estado != EstadoReserva.CANCELADA) {
-            validarCanchaDisponible(cancha);
-            List<Reserva> cruces = reservaRepository.verificarCruceHorario(
-                    cancha.getId(),
-                    solicitud.fechaReserva(),
-                    solicitud.horaInicio(),
-                    solicitud.horaFin());
-            if (!cruces.isEmpty()) {
-                throw new IllegalStateException(MSG_CRUCE);
-            }
+    /**
+     * Reserva en linea del cliente que entro con Google.
+     * Mismas reglas que la del administrador (horas exactas, horario de atencion, cancha DISPONIBLE,
+     * sin cruces con bloqueo pesimista), pero el nombre sale de su cuenta y el estado es PENDIENTE.
+     */
+    public ReservaResponse crearReservaCliente(String email, ReservaClienteRequest solicitud) {
+        Usuario usuario = buscarUsuario(email);
+        String telefono = solicitud.clienteTelefono() == null || solicitud.clienteTelefono().isBlank()
+                ? null
+                : solicitud.clienteTelefono().trim();
+        Reserva reserva = construirReserva(solicitud.idCancha(), usuario.getNombre(), telefono,
+                solicitud.fechaReserva(), solicitud.horaInicio(), solicitud.horaFin(), EstadoReserva.PENDIENTE);
+        reserva.asignarUsuario(usuario);
+        return ReservaResponse.de(reservaRepository.save(reserva));
+    }
+
+    /** Mis reservas: solo las del usuario de la sesion. */
+    @Transactional(readOnly = true)
+    public List<ReservaResponse> misReservas(String email) {
+        return usuarioRepository.findByEmail(email.trim().toLowerCase(Locale.ROOT))
+                .map(usuario -> reservaRepository.buscarPorUsuario(usuario.getId()).stream()
+                        .map(ReservaResponse::de)
+                        .toList())
+                .orElse(List.of());
+    }
+
+    /**
+     * El cliente cancela una reserva SUYA que aun no empieza.
+     * Si la reserva es de otra persona se responde 404 (no se revela que existe).
+     */
+    public ReservaResponse cancelarMiReserva(String email, Long id) {
+        Usuario usuario = buscarUsuario(email);
+        Reserva reserva = reservaRepository.findById(id)
+                .filter(r -> r.getUsuario() != null && r.getUsuario().getId().equals(usuario.getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("No tienes una reserva con id " + id));
+
+        if (EstadoReserva.CANCELADA.name().equalsIgnoreCase(reserva.getEstadoReserva())) {
+            throw new IllegalStateException("La reserva #" + id + " ya estaba cancelada");
         }
-
-        Reserva reserva = new Reserva(
-                cancha,
-                solicitud.clienteNombre().trim(),
-                solicitud.clienteTelefono(),
-                solicitud.fechaReserva(),
-                solicitud.horaInicio(),
-                solicitud.horaFin(),
-                calcularTotal(cancha, solicitud.horaInicio(), solicitud.horaFin()),
-                estado.name());
+        if (!LocalDateTime.of(reserva.getFechaReserva(), reserva.getHoraInicio()).isAfter(LocalDateTime.now(ZONA_PERU))) {
+            throw new IllegalStateException("No se puede cancelar una reserva que ya empezo o ya paso");
+        }
+        reserva.cambiarEstado(EstadoReserva.CANCELADA.name());
         return ReservaResponse.de(reservaRepository.save(reserva));
     }
 
@@ -224,6 +254,31 @@ public class ReservaService {
 
     public void eliminarReserva(Long id) {
         reservaRepository.delete(buscar(id));
+    }
+
+    /** Valida todas las reglas y arma la reserva (sin guardarla). Lo usan el admin y el cliente. */
+    private Reserva construirReserva(Long idCancha, String nombre, String telefono, LocalDate fecha,
+            LocalTime inicio, LocalTime fin, EstadoReserva estado) {
+        validarHorario(inicio, fin);
+        validarQueNoEsPasado(fecha, inicio);
+
+        // Bloquea la cancha para que dos reservas simultaneas no se crucen
+        Cancha cancha = buscarCanchaConBloqueo(idCancha);
+        if (estado != EstadoReserva.CANCELADA) {
+            validarCanchaDisponible(cancha);
+            List<Reserva> cruces = reservaRepository.verificarCruceHorario(cancha.getId(), fecha, inicio, fin);
+            if (!cruces.isEmpty()) {
+                throw new IllegalStateException(MSG_CRUCE);
+            }
+        }
+        return new Reserva(cancha, nombre, telefono, fecha, inicio, fin, calcularTotal(cancha, inicio, fin),
+                estado.name());
+    }
+
+    private Usuario buscarUsuario(String email) {
+        return usuarioRepository.findByEmail(email.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No existe la cuenta " + email + ". Inicia sesion con Google nuevamente"));
     }
 
     private Reserva buscar(Long id) {

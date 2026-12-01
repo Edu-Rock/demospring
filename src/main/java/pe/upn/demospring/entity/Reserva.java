@@ -48,6 +48,14 @@ public class Reserva {
     @Column(name = "estado_reserva", length = 30)
     private String estadoReserva;
 
+    /**
+     * Cliente que hizo la reserva en linea con su cuenta de Google.
+     * Es null en las reservas que registra el administrador (por telefono o en el recinto).
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_usuario", foreignKey = @ForeignKey(name = "fk_reservas_usuario"))
+    private Usuario usuario;
+
     protected Reserva() {
     }
 
@@ -94,6 +102,11 @@ public class Reserva {
         this.estadoReserva = estadoReserva;
     }
 
+    /** Vincula la reserva con el cliente que la hizo en linea. */
+    public void asignarUsuario(Usuario usuario) {
+        this.usuario = usuario;
+    }
+
     public Long getId() {
         return id;
     }
@@ -128,5 +141,9 @@ public class Reserva {
 
     public String getEstadoReserva() {
         return estadoReserva;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
     }
 }
