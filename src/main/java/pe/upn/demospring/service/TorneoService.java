@@ -12,6 +12,7 @@ import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +27,9 @@ import pe.upn.demospring.entity.Equipo;
 import pe.upn.demospring.entity.Gol;
 import pe.upn.demospring.entity.Jugador;
 import pe.upn.demospring.entity.Partido;
+import pe.upn.demospring.evento.CampeonDeclaradoEvento;
+import pe.upn.demospring.evento.FixtureGeneradoEvento;
+import pe.upn.demospring.evento.LlavesGeneradasEvento;
 import pe.upn.demospring.exception.ResourceNotFoundException;
 import pe.upn.demospring.repository.CampeonatoRepository;
 import pe.upn.demospring.repository.EquipoRepository;
@@ -51,15 +55,18 @@ public class TorneoService {
     private final PartidoRepository partidoRepository;
     private final JugadorRepository jugadorRepository;
     private final GolRepository golRepository;
+    private final ApplicationEventPublisher eventos;
     private final Random azar = new Random();
 
     public TorneoService(CampeonatoRepository campeonatoRepository, EquipoRepository equipoRepository,
-            PartidoRepository partidoRepository, JugadorRepository jugadorRepository, GolRepository golRepository) {
+            PartidoRepository partidoRepository, JugadorRepository jugadorRepository, GolRepository golRepository,
+            ApplicationEventPublisher eventos) {
         this.campeonatoRepository = campeonatoRepository;
         this.equipoRepository = equipoRepository;
         this.partidoRepository = partidoRepository;
         this.jugadorRepository = jugadorRepository;
         this.golRepository = golRepository;
+        this.eventos = eventos;
     }
 
     // ------------------------------------------------------------------
@@ -101,7 +108,11 @@ public class TorneoService {
         }
 
         campeonato.cambiarEstado(EstadoCampeonato.EN_CURSO.name());
-        return ordenar(partidoRepository.saveAll(partidos)).stream().map(PartidoResponse::de).toList();
+        List<PartidoResponse> fixture = ordenar(partidoRepository.saveAll(partidos)).stream()
+                .map(PartidoResponse::de).toList();
+        eventos.publishEvent(new FixtureGeneradoEvento(campeonato.getId(), campeonato.getNombre(), equipos.size(),
+                partidos.size(), campeonato.getFechaFin()));
+        return fixture;
     }
 
     // ------------------------------------------------------------------
@@ -139,7 +150,10 @@ public class TorneoService {
             Equipo visitante = equiposPorId.get(tablas.get(c.grupoVisitante()).get(c.posicionVisitante() - 1).getIdEquipo());
             llaves.add(Partido.deEliminatoria(campeonato, fase, i + 1, local, visitante));
         }
-        return partidoRepository.saveAll(llaves).stream().map(PartidoResponse::de).toList();
+        List<PartidoResponse> creadas = partidoRepository.saveAll(llaves).stream().map(PartidoResponse::de).toList();
+        eventos.publishEvent(new LlavesGeneradasEvento(campeonato.getId(), campeonato.getNombre(), fase.name(),
+                campeonato.getFechaFin()));
+        return creadas;
     }
 
     // ------------------------------------------------------------------
@@ -250,7 +264,9 @@ public class TorneoService {
             return;
         }
         if (fase == Fase.FINAL) {
-            campeonato.declararCampeon(ronda.get(0).ganador().getNombre());
+            String campeon = ronda.get(0).ganador().getNombre();
+            campeonato.declararCampeon(campeon);
+            eventos.publishEvent(new CampeonDeclaradoEvento(campeonato.getId(), campeonato.getNombre(), campeon));
             return;
         }
         Fase siguiente = fase.siguiente();

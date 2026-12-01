@@ -42,6 +42,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/canchas/**", "/api/campeonatos/**").permitAll()
                         // Disponibilidad de horarios: publica (no expone datos de clientes)
                         .requestMatchers(HttpMethod.GET, "/api/reservas/disponibilidad").permitAll()
+                        // Comunicados vigentes de la portada: publicos (solo esa ruta; /todos sigue siendo ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/api/comunicados").permitAll()
                         // Reservas propias del cliente que entro con Google (y del admin)
                         .requestMatchers("/api/mis-reservas/**").hasAnyRole("CLIENTE", "ADMIN")
                         // Todo lo demas (escrituras, listado de reservas, reportes): solo ADMIN

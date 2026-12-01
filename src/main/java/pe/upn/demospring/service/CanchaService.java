@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,7 @@ import pe.upn.demospring.dto.PageResponse;
 import pe.upn.demospring.entity.Cancha;
 import pe.upn.demospring.entity.EstadoCancha;
 import pe.upn.demospring.entity.Modalidad;
+import pe.upn.demospring.evento.CanchaEstadoCambiadoEvento;
 import pe.upn.demospring.exception.ResourceNotFoundException;
 import pe.upn.demospring.repository.CanchaRepository;
 import pe.upn.demospring.repository.ReservaRepository;
@@ -24,10 +26,13 @@ import pe.upn.demospring.repository.ReservaRepository;
 public class CanchaService {
     private final CanchaRepository canchaRepository;
     private final ReservaRepository reservaRepository;
+    private final ApplicationEventPublisher eventos;
 
-    public CanchaService(CanchaRepository canchaRepository, ReservaRepository reservaRepository) {
+    public CanchaService(CanchaRepository canchaRepository, ReservaRepository reservaRepository,
+            ApplicationEventPublisher eventos) {
         this.canchaRepository = canchaRepository;
         this.reservaRepository = reservaRepository;
+        this.eventos = eventos;
     }
 
     @Transactional(readOnly = true)
@@ -52,12 +57,14 @@ public class CanchaService {
 
     public CanchaResponse actualizarCancha(Long id, CanchaRequest solicitud) {
         Cancha cancha = buscar(id);
+        String estadoAnterior = cancha.getEstado();
         cancha.actualizarDatos(
                 solicitud.nombre().trim(),
                 solicitud.tipoGrass().trim(),
                 solicitud.precioHora(),
                 estadoOActual(solicitud.estado(), cancha.getEstado()));
         aplicarDetalles(cancha, solicitud);
+        avisarSiCambioDeEstado(cancha, estadoAnterior);
         return CanchaResponse.de(canchaRepository.save(cancha));
     }
 
@@ -68,13 +75,23 @@ public class CanchaService {
     public CambioEstadoCanchaResponse cambiarEstado(Long id, String estado) {
         Cancha cancha = buscar(id);
         EstadoCancha nuevo = EstadoCancha.desde(estado, null);
+        String estadoAnterior = cancha.getEstado();
         cancha.cambiarEstado(nuevo.name());
+        avisarSiCambioDeEstado(cancha, estadoAnterior);
         long afectadas = 0;
         if (nuevo != EstadoCancha.DISPONIBLE) {
             ZoneId lima = ZoneId.of("America/Lima");
             afectadas = reservaRepository.contarActivasFuturas(id, LocalDate.now(lima), LocalTime.now(lima));
         }
         return new CambioEstadoCanchaResponse(CanchaResponse.de(canchaRepository.save(cancha)), afectadas);
+    }
+
+    /** Aviso automatico en la portada cuando la cancha entra o sale de mantenimiento (AvisosAutomaticos). */
+    private void avisarSiCambioDeEstado(Cancha cancha, String estadoAnterior) {
+        if (estadoAnterior != null && !estadoAnterior.equalsIgnoreCase(cancha.getEstado())) {
+            eventos.publishEvent(new CanchaEstadoCambiadoEvento(cancha.getId(), cancha.getNombre(),
+                    estadoAnterior.toUpperCase(), cancha.getEstado()));
+        }
     }
 
     public void eliminarCancha(Long id) {

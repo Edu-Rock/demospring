@@ -113,3 +113,15 @@ ALTER TABLE public.reservas
 -- Verificacion:
 -- SELECT p.id_pago, p.id_reserva, p.metodo, p.monto, p.estado, p.detalle, p.id_externo, p.fecha_pago
 -- FROM public.pagos p ORDER BY p.id_pago DESC;
+
+-- =====================================================================
+-- 12) Comunicados (fase 7). Spring Boot crea la tabla sola (ddl-auto=update).
+--     Despues de arrancar el backend una vez con la nueva version, ejecutar:
+-- =====================================================================
+ALTER TABLE public.comunicados ENABLE ROW LEVEL SECURITY;
+
+-- Portada: vigentes ordenados por fijado y fecha
+CREATE INDEX IF NOT EXISTS idx_comunicados_portada ON public.comunicados (fijado DESC, fecha_publicacion DESC);
+
+-- Verificacion:
+-- SELECT id_comunicado, tipo, fijado, automatico, titulo, vence_el, referencia FROM public.comunicados ORDER BY id_comunicado DESC;

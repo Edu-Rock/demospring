@@ -55,6 +55,7 @@ El rol viaja en el claim `roles` del JWT.
 |---|---|
 | GET `/api/canchas/**`, `/api/campeonatos/**` | Público |
 | GET `/api/reservas/disponibilidad?idCancha=1&fecha=2026-12-05` | Público |
+| GET `/api/comunicados` (vigentes de la portada) | Público |
 | `/api/auth/**` | Público |
 | GET / POST `/api/mis-reservas`, PATCH `/api/mis-reservas/{id}/cancelar`, POST `/api/mis-reservas/{id}/pagar-yape` | `CLIENTE` o `ADMIN` |
 | Todo lo demás (POST/PUT/PATCH/DELETE, GET `/api/reservas`, `/api/reportes/**`) | Solo `ADMIN` |
@@ -112,6 +113,16 @@ y `POR_COBRAR` (reservas pendientes sin pago). El CSV incluye la columna `metodo
   (día de la semana × hora) y los 10 clientes frecuentes. Las reservas canceladas no suman ingresos.
 - `GET /api/reportes/reservas.csv?desde=...&hasta=...` → detalle de reservas en CSV (`;`, UTF-8 con BOM para Excel).
 - Período máximo: 366 días. Ocupación = horas reservadas / (canchas × horas de atención × días).
+
+## Comunicados y avisos automáticos
+- `GET /api/comunicados` (público): vigentes, fijados primero (máx. 20).
+- Solo ADMIN: `GET /api/comunicados/todos` (paginado, incluye vencidos), `POST`, `PUT /{id}`,
+  `PATCH /{id}/fijado` con `{"fijado":true}` y `DELETE /{id}`.
+- Cuerpo: `{titulo, contenido, tipo (AVISO|TORNEO|CANCHA|PROMOCION), fijado, venceEl (yyyy-MM-dd, opcional), enlace (/ruta, opcional)}`.
+- **Avisos automáticos** con eventos de Spring (`ApplicationEventPublisher` + `@EventListener` en `AvisosAutomaticos`):
+  campeonato creado (inscripciones abiertas), fixture sorteado, inicio de eliminatorias, campeón (queda fijado 15 días)
+  y cancha en mantenimiento / fuera de servicio / disponible otra vez. Los servicios solo publican el evento y no conocen
+  a los comunicados (bajo acoplamiento). Un aviso nuevo del mismo tema (`campeonato:5`, `cancha:3`) vence al anterior.
 
 ## Cambios de estado con PATCH (solo ADMIN)
 Cambian **solo el estado**, sin reenviar el recurso completo (PUT reemplaza todo; PATCH modifica una parte).

@@ -1,5 +1,6 @@
 package pe.upn.demospring.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,6 +10,7 @@ import pe.upn.demospring.dto.CampeonatoResponse;
 import pe.upn.demospring.dto.PageResponse;
 import pe.upn.demospring.entity.Campeonato;
 import pe.upn.demospring.entity.EstadoCampeonato;
+import pe.upn.demospring.evento.CampeonatoCreadoEvento;
 import pe.upn.demospring.exception.ResourceNotFoundException;
 import pe.upn.demospring.repository.CampeonatoRepository;
 import pe.upn.demospring.repository.EquipoRepository;
@@ -20,12 +22,14 @@ public class CampeonatoService {
     private final CampeonatoRepository campeonatoRepository;
     private final EquipoRepository equipoRepository;
     private final PartidoRepository partidoRepository;
+    private final ApplicationEventPublisher eventos;
 
     public CampeonatoService(CampeonatoRepository campeonatoRepository, EquipoRepository equipoRepository,
-            PartidoRepository partidoRepository) {
+            PartidoRepository partidoRepository, ApplicationEventPublisher eventos) {
         this.campeonatoRepository = campeonatoRepository;
         this.equipoRepository = equipoRepository;
         this.partidoRepository = partidoRepository;
+        this.eventos = eventos;
     }
 
     @Transactional(readOnly = true)
@@ -47,7 +51,13 @@ public class CampeonatoService {
                 solicitud.premio(),
                 // Un campeonato nuevo empieza abierto a inscripciones
                 EstadoCampeonato.desde(solicitud.estado(), EstadoCampeonato.INSCRIPCIONES).name());
-        return CampeonatoResponse.de(campeonatoRepository.save(campeonato));
+        Campeonato guardado = campeonatoRepository.save(campeonato);
+        // Aviso automatico en la portada (lo publica AvisosAutomaticos)
+        if (EstadoCampeonato.INSCRIPCIONES.name().equals(guardado.getEstado())) {
+            eventos.publishEvent(new CampeonatoCreadoEvento(guardado.getId(), guardado.getNombre(),
+                    guardado.getFechaInicio(), guardado.getPremio()));
+        }
+        return CampeonatoResponse.de(guardado);
     }
 
     public CampeonatoResponse actualizarCampeonato(Long id, CampeonatoRequest solicitud) {
