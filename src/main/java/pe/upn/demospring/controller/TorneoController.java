@@ -5,7 +5,6 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,10 +47,18 @@ public class TorneoController {
     // ---------------- Equipos ----------------
 
     @GetMapping("/campeonatos/{idCampeonato}/equipos")
-    @Operation(summary = "Equipos inscritos (el telefono del delegado solo se muestra con sesion)")
+    @Operation(summary = "Equipos inscritos (el telefono del delegado solo lo ve el ADMIN)")
     public List<EquipoResponse> listarEquipos(@PathVariable Long idCampeonato, Authentication auth) {
-        boolean esAdmin = auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken);
-        return equipoService.listarEquipos(idCampeonato, esAdmin);
+        return equipoService.listarEquipos(idCampeonato, esAdmin(auth));
+    }
+
+    /**
+     * Desde la fase 5 tambien inician sesion los CLIENTES (Gmail): tener sesion ya no significa ser administrador.
+     * El telefono de los delegados es un dato personal: solo se incluye con el rol ADMIN.
+     */
+    static boolean esAdmin(Authentication auth) {
+        return auth != null && auth.isAuthenticated()
+                && auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 
     @PostMapping("/campeonatos/{idCampeonato}/equipos")
