@@ -85,4 +85,18 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Reserva r WHERE r.id = :id")
     Optional<Reserva> buscarPorIdConBloqueo(@Param("id") Long id);
+
+    /** Check-in: busca la reserva por su codigo (CG-7KX9M2), con su cancha. */
+    @Query("SELECT r FROM Reserva r JOIN FETCH r.cancha WHERE r.codigo = :codigo")
+    Optional<Reserva> buscarPorCodigo(@Param("codigo") String codigo);
+
+    /** Reservas desde una fecha que todavia no tienen codigo (creadas antes de esta version). */
+    @Query("SELECT r FROM Reserva r WHERE r.codigo IS NULL AND r.fechaReserva >= :desde")
+    List<Reserva> buscarSinCodigoDesde(@Param("desde") LocalDate desde);
+
+    /** Reservas CONFIRMADAS con codigo entre dos fechas (reporte de inasistencias), con su cancha. */
+    @Query("SELECT r FROM Reserva r JOIN FETCH r.cancha WHERE r.fechaReserva BETWEEN :desde AND :hasta " +
+           "AND r.estadoReserva = 'CONFIRMADA' AND r.codigo IS NOT NULL " +
+           "ORDER BY r.fechaReserva ASC, r.horaInicio ASC")
+    List<Reserva> buscarConfirmadasConCodigo(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
 }

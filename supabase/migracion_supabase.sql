@@ -144,3 +144,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_solicitud_activa_por_cuenta
 
 -- Verificacion:
 -- SELECT id_solicitud, id_campeonato, nombre_equipo, estado, id_equipo FROM public.solicitudes_inscripcion ORDER BY 1 DESC;
+
+-- =====================================================================
+-- 14) Codigo de reserva y check-in (mejora 1). Spring Boot crea las
+--     columnas reservas.codigo y reservas.fecha_asistencia (ddl-auto=update)
+--     y, al arrancar, da codigo a las reservas de hoy en adelante.
+--     Despues de arrancar el backend una vez con la nueva version, ejecutar:
+-- =====================================================================
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reservas_codigo ON public.reservas (codigo);
+
+-- Verificacion:
+-- SELECT id_reserva, codigo, fecha_reserva, estado_reserva, fecha_asistencia FROM public.reservas ORDER BY id_reserva DESC;

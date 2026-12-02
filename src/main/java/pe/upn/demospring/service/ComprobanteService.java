@@ -80,7 +80,8 @@ public class ComprobanteService {
                 total,
                 pago.getMetodo().name(),
                 pago.getIdExterno(),
-                reserva.getEstadoReserva());
+                reserva.getEstadoReserva(),
+                reserva.getCodigo());
     }
 
     private static double redondear(double valor) {

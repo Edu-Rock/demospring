@@ -1,6 +1,7 @@
 package pe.upn.demospring.dto;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 import pe.upn.demospring.entity.Reserva;
@@ -17,7 +18,11 @@ public record ReservaResponse(
         Double totalPago,
         String estadoReserva,
         /** YAPE, EFECTIVO o null si todavia no se pago. */
-        String metodoPago) {
+        String metodoPago,
+        /** Codigo para el check-in (ej. CG-7KX9M2). */
+        String codigo,
+        /** Momento del check-in, o null si el cliente todavia no llega. */
+        LocalDateTime fechaAsistencia) {
 
     public static ReservaResponse de(Reserva r) {
         return new ReservaResponse(
@@ -31,6 +36,8 @@ public record ReservaResponse(
                 r.getHoraFin(),
                 r.getTotalPago(),
                 r.getEstadoReserva(),
-                r.getMetodoPago() == null ? null : r.getMetodoPago().name());
+                r.getMetodoPago() == null ? null : r.getMetodoPago().name(),
+                r.getCodigo(),
+                r.getFechaAsistencia());
     }
 }

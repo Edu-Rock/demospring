@@ -15,6 +15,7 @@ import java.time.LocalTime;
  * @param metodoPago    YAPE o EFECTIVO
  * @param idOperacion   numero de operacion de Mercado Pago (null en efectivo)
  * @param estadoReserva estado actual de la reserva (CONFIRMADA o CANCELADA si se anulo despues del pago)
+ * @param codigoReserva codigo para el check-in en el recinto (ej. CG-7KX9M2), va en el QR del recibo
  */
 public record ComprobanteResponse(
         String numero,
@@ -32,5 +33,6 @@ public record ComprobanteResponse(
         double total,
         String metodoPago,
         String idOperacion,
-        String estadoReserva) {
+        String estadoReserva,
+        String codigoReserva) {
 }

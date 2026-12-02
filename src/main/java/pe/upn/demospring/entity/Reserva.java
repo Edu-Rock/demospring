@@ -1,6 +1,7 @@
 package pe.upn.demospring.entity;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 import jakarta.persistence.Column;
@@ -63,6 +64,14 @@ public class Reserva {
     @Column(name = "metodo_pago", length = 20)
     private MetodoPago metodoPago;
 
+    /** Codigo para el check-in en el recinto (ej. CG-7KX9M2). Se genera al crear la reserva. */
+    @Column(name = "codigo", length = 12, unique = true)
+    private String codigo;
+
+    /** Cuando el administrador registro que el cliente llego (check-in). null = todavia no llega. */
+    @Column(name = "fecha_asistencia")
+    private LocalDateTime fechaAsistencia;
+
     protected Reserva() {
     }
 
@@ -83,6 +92,7 @@ public class Reserva {
         this.horaFin = horaFin;
         this.totalPago = totalPago;
         this.estadoReserva = estadoReserva;
+        this.codigo = CodigoReserva.generar();
     }
 
     public void actualizarDatos(
@@ -113,6 +123,16 @@ public class Reserva {
     public void registrarPago(MetodoPago metodo) {
         this.metodoPago = metodo;
         this.estadoReserva = EstadoReserva.CONFIRMADA.name();
+    }
+
+    /** Check-in: el cliente llego al recinto. */
+    public void registrarAsistencia(LocalDateTime momento) {
+        this.fechaAsistencia = momento;
+    }
+
+    /** Para reservas creadas antes de que existiera el codigo. */
+    public void asignarCodigo(String codigo) {
+        this.codigo = codigo;
     }
 
     /** Vincula la reserva con el cliente que la hizo en linea. */
@@ -162,5 +182,13 @@ public class Reserva {
 
     public MetodoPago getMetodoPago() {
         return metodoPago;
+    }
+
+    public String getCodigo() {
+        return codigo;
+    }
+
+    public LocalDateTime getFechaAsistencia() {
+        return fechaAsistencia;
     }
 }
