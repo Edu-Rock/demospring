@@ -21,11 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import pe.upn.demospring.dto.ComprobanteResponse;
 import pe.upn.demospring.dto.EstadoRequest;
 import pe.upn.demospring.dto.DisponibilidadResponse;
 import pe.upn.demospring.dto.ReservaRequest;
 import pe.upn.demospring.dto.ReservaResponse;
 import pe.upn.demospring.dto.PageResponse;
+import pe.upn.demospring.service.ComprobanteService;
 import pe.upn.demospring.service.PagoService;
 import pe.upn.demospring.service.ReservaService;
 
@@ -35,10 +37,13 @@ import pe.upn.demospring.service.ReservaService;
 public class ReservaController {
     private final ReservaService servicio;
     private final PagoService pagoService;
+    private final ComprobanteService comprobanteService;
 
-    public ReservaController(ReservaService servicio, PagoService pagoService) {
+    public ReservaController(ReservaService servicio, PagoService pagoService,
+            ComprobanteService comprobanteService) {
         this.servicio = servicio;
         this.pagoService = pagoService;
+        this.comprobanteService = comprobanteService;
     }
 
     @GetMapping
@@ -85,6 +90,12 @@ public class ReservaController {
     @Operation(summary = "Registrar que el cliente pago en efectivo en el recinto: la reserva queda CONFIRMADA (409 si ya estaba pagada o cancelada)")
     public ReservaResponse registrarPagoEfectivo(@PathVariable Long id) {
         return pagoService.registrarEfectivo(id);
+    }
+
+    @GetMapping("/{id}/comprobante")
+    @Operation(summary = "Comprobante de pago (recibo) de cualquier reserva pagada con Yape o en efectivo. 404 si aun no tiene pago")
+    public ComprobanteResponse comprobante(@PathVariable Long id) {
+        return comprobanteService.deReserva(id);
     }
 
     @DeleteMapping("/{id}")

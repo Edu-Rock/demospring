@@ -17,10 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import pe.upn.demospring.dto.ComprobanteResponse;
 import pe.upn.demospring.dto.PagoResponse;
 import pe.upn.demospring.dto.PagoYapeRequest;
 import pe.upn.demospring.dto.ReservaClienteRequest;
 import pe.upn.demospring.dto.ReservaResponse;
+import pe.upn.demospring.service.ComprobanteService;
 import pe.upn.demospring.service.PagoService;
 import pe.upn.demospring.service.ReservaService;
 
@@ -35,10 +37,13 @@ import pe.upn.demospring.service.ReservaService;
 public class MisReservasController {
     private final ReservaService servicio;
     private final PagoService pagoService;
+    private final ComprobanteService comprobanteService;
 
-    public MisReservasController(ReservaService servicio, PagoService pagoService) {
+    public MisReservasController(ReservaService servicio, PagoService pagoService,
+            ComprobanteService comprobanteService) {
         this.servicio = servicio;
         this.pagoService = pagoService;
+        this.comprobanteService = comprobanteService;
     }
 
     @GetMapping
@@ -67,6 +72,12 @@ public class MisReservasController {
     public PagoResponse pagarConYape(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
             @Valid @RequestBody PagoYapeRequest solicitud) {
         return pagoService.pagarConYape(correo(jwt), id, solicitud.token());
+    }
+
+    @GetMapping("/{id}/comprobante")
+    @Operation(summary = "Comprobante de pago (recibo) de una reserva propia ya pagada. 404 si aun no tiene pago")
+    public ComprobanteResponse comprobante(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return comprobanteService.deCliente(correo(jwt), id);
     }
 
     /** El administrador de usuario/clave no tiene correo: sus reservas se gestionan en /api/reservas. */
