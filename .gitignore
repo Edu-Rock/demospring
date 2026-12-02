@@ -38,3 +38,5 @@ app-run.log
 
 ### Credenciales de Google ###
 client_secret*.json
+
+*.zip
