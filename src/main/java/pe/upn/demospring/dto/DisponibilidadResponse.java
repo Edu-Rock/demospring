@@ -17,9 +17,21 @@ public record DisponibilidadResponse(
         LocalTime horaApertura,
         LocalTime horaCierre,
         List<Bloque> ocupados,
-        List<Bloque> libres) {
+        List<Bloque> libres,
+        /** Precio en hora punta (null = siempre el normal). */
+        Double precioHoraPunta,
+        /** Desde que hora rige el precio de hora punta (ej. 18:00). */
+        LocalTime horaPuntaDesde,
+        /** true = sabado o domingo: todo el dia es hora punta. */
+        boolean puntaTodoElDia) {
 
-    /** Intervalo [horaInicio, horaFin). */
-    public record Bloque(LocalTime horaInicio, LocalTime horaFin) {
+    /**
+     * Intervalo [horaInicio, horaFin).
+     * precio: lo que cuesta ese bloque (solo en los libres; null en los ocupados).
+     */
+    public record Bloque(LocalTime horaInicio, LocalTime horaFin, Double precio) {
+        public Bloque(LocalTime horaInicio, LocalTime horaFin) {
+            this(horaInicio, horaFin, null);
+        }
     }
 }

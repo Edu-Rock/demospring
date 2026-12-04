@@ -111,6 +111,7 @@ public class CanchaService {
         }
         String imagen = solicitud.imagenUrl() == null || solicitud.imagenUrl().isBlank() ? null : solicitud.imagenUrl().trim();
         cancha.actualizarDetalles(imagen, modalidad != null ? modalidad.name() : null, capacidad);
+        cancha.actualizarPrecioPunta(solicitud.precioHoraPunta());
     }
 
     /** Si no se envia estado, conserva el actual; si se envia, debe ser valido. */

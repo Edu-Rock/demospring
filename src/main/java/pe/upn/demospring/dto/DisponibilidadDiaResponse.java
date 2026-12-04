@@ -11,6 +11,7 @@ import java.time.LocalTime;
  * @param horasReservadas  horas ocupadas por reservas activas
  * @param horasLibres      bloques de 1 hora que todavía se pueden reservar (si es hoy, sin contar los que ya pasaron)
  * @param proximoLibre     primer bloque libre reservable, o null si no queda ninguno
+ * @param precioHoraPunta  precio en hora punta, o null si la cancha cobra siempre lo mismo
  */
 public record DisponibilidadDiaResponse(
         Long idCancha,
@@ -25,5 +26,6 @@ public record DisponibilidadDiaResponse(
         int horasTotales,
         int horasReservadas,
         int horasLibres,
-        LocalTime proximoLibre) {
+        LocalTime proximoLibre,
+        Double precioHoraPunta) {
 }

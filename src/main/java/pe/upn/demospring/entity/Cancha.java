@@ -37,6 +37,10 @@ public class Cancha {
     @Column(name = "capacidad_jugadores")
     private Integer capacidadJugadores;
 
+    /** Precio por hora en hora punta (desde las 18:00 y fines de semana). null = siempre el precio normal. */
+    @Column(name = "precio_hora_punta")
+    private Double precioHoraPunta;
+
     protected Cancha() {
     }
 
@@ -59,6 +63,14 @@ public class Cancha {
         this.imagenUrl = imagenUrl;
         this.modalidad = modalidad;
         this.capacidadJugadores = capacidadJugadores;
+    }
+
+    public void actualizarPrecioPunta(Double precioHoraPunta) {
+        this.precioHoraPunta = precioHoraPunta;
+    }
+
+    public Double getPrecioHoraPunta() {
+        return precioHoraPunta;
     }
 
     public String getImagenUrl() {

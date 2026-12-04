@@ -1,7 +1,5 @@
 package pe.upn.demospring.service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -46,6 +44,7 @@ public class ReservaService {
     private final ReservaRepository reservaRepository;
     private final CanchaRepository canchaRepository;
     private final UsuarioRepository usuarioRepository;
+    private final TarifaHoraria tarifa;
     private final LocalTime horaApertura;
     private final LocalTime horaCierre;
 
@@ -53,11 +52,13 @@ public class ReservaService {
             ReservaRepository reservaRepository,
             CanchaRepository canchaRepository,
             UsuarioRepository usuarioRepository,
+            TarifaHoraria tarifa,
             @Value("${app.reservas.hora-apertura:08:00}") String horaApertura,
             @Value("${app.reservas.hora-cierre:23:00}") String horaCierre) {
         this.reservaRepository = reservaRepository;
         this.canchaRepository = canchaRepository;
         this.usuarioRepository = usuarioRepository;
+        this.tarifa = tarifa;
         this.horaApertura = LocalTime.parse(horaApertura.trim());
         this.horaCierre = LocalTime.parse(horaCierre.trim());
     }
@@ -91,13 +92,14 @@ public class ReservaService {
             for (LocalTime inicio = horaApertura; inicio.isBefore(horaCierre); inicio = inicio.plusHours(1)) {
                 LocalTime fin = inicio.plusHours(1);
                 if (!seCruzaConAlguno(inicio, fin, ocupados)) {
-                    libres.add(new Bloque(inicio, fin));
+                    libres.add(new Bloque(inicio, fin, tarifa.precioDeLaHora(cancha, fecha, inicio)));
                 }
             }
         }
 
         return new DisponibilidadResponse(cancha.getId(), cancha.getNombre(), cancha.getEstado(),
-                cancha.getPrecioHora(), fecha, horaApertura, horaCierre, ocupados, libres);
+                cancha.getPrecioHora(), fecha, horaApertura, horaCierre, ocupados, libres,
+                cancha.getPrecioHoraPunta(), tarifa.getHoraPuntaDesde(), tarifa.puntaTodoElDia(fecha));
     }
 
     /**
@@ -133,7 +135,8 @@ public class ReservaService {
                     }
                     return new DisponibilidadDiaResponse(cancha.getId(), cancha.getNombre(), cancha.getTipoGrass(),
                             cancha.getPrecioHora(), cancha.getEstado(), cancha.getImagenUrl(), cancha.getModalidad(),
-                            cancha.getCapacidadJugadores(), fecha, horasTotales, horasReservadas, horasLibres, proximoLibre);
+                            cancha.getCapacidadJugadores(), fecha, horasTotales, horasReservadas, horasLibres, proximoLibre,
+                            cancha.getPrecioHoraPunta());
                 })
                 .toList();
     }
@@ -224,7 +227,7 @@ public class ReservaService {
                 solicitud.fechaReserva(),
                 solicitud.horaInicio(),
                 solicitud.horaFin(),
-                calcularTotal(cancha, solicitud.horaInicio(), solicitud.horaFin()),
+                calcularTotal(cancha, solicitud.fechaReserva(), solicitud.horaInicio(), solicitud.horaFin()),
                 estado);
         return ReservaResponse.de(reservaRepository.save(reserva));
     }
@@ -276,7 +279,7 @@ public class ReservaService {
                 throw new IllegalStateException(MSG_CRUCE);
             }
         }
-        return new Reserva(cancha, nombre, telefono, fecha, inicio, fin, calcularTotal(cancha, inicio, fin),
+        return new Reserva(cancha, nombre, telefono, fecha, inicio, fin, calcularTotal(cancha, fecha, inicio, fin),
                 estado.name());
     }
 
@@ -334,12 +337,11 @@ public class ReservaService {
         return ocupados.stream().anyMatch(b -> inicio.isBefore(b.horaFin()) && fin.isAfter(b.horaInicio()));
     }
 
-    /** total = horas reservadas x precio por hora de la cancha (redondeado a 2 decimales). */
-    private Double calcularTotal(Cancha cancha, LocalTime inicio, LocalTime fin) {
-        long minutos = Duration.between(inicio, fin).toMinutes();
-        return BigDecimal.valueOf(cancha.getPrecioHora())
-                .multiply(BigDecimal.valueOf(minutos))
-                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP)
-                .doubleValue();
+    /**
+     * total = suma hora por hora: precio normal o de hora punta segun la franja (TarifaHoraria).
+     * Si la cancha no tiene precio de hora punta, es horas x precio por hora, como antes.
+     */
+    private Double calcularTotal(Cancha cancha, LocalDate fecha, LocalTime inicio, LocalTime fin) {
+        return tarifa.total(cancha, fecha, inicio, fin);
     }
 }

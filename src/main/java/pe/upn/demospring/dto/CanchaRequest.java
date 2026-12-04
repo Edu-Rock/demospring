@@ -34,10 +34,20 @@ public record CanchaRequest(
 
         @Min(value = 2, message = "La capacidad minima es de 2 jugadores")
         @Max(value = 30, message = "La capacidad maxima es de 30 jugadores")
-        Integer capacidadJugadores) {
+        Integer capacidadJugadores,
+
+        // ---- Opcional (mejora 2: precio por franja horaria) ----
+        @Positive(message = "El precio de hora punta debe ser mayor a 0")
+        Double precioHoraPunta) {
 
     /** Compatibilidad: la forma anterior (sin detalles) sigue funcionando. */
     public CanchaRequest(String nombre, String tipoGrass, Double precioHora, String estado) {
-        this(nombre, tipoGrass, precioHora, estado, null, null, null);
+        this(nombre, tipoGrass, precioHora, estado, null, null, null, null);
+    }
+
+    /** Compatibilidad: con detalles y sin precio de hora punta. */
+    public CanchaRequest(String nombre, String tipoGrass, Double precioHora, String estado,
+            String imagenUrl, String modalidad, Integer capacidadJugadores) {
+        this(nombre, tipoGrass, precioHora, estado, imagenUrl, modalidad, capacidadJugadores, null);
     }
 }

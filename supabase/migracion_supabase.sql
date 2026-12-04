@@ -155,3 +155,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_reservas_codigo ON public.reservas (codigo)
 
 -- Verificacion:
 -- SELECT id_reserva, codigo, fecha_reserva, estado_reserva, fecha_asistencia FROM public.reservas ORDER BY id_reserva DESC;
+
+-- =====================================================================
+-- 15) Precio por franja horaria (mejora 2). Spring Boot crea la columna
+--     canchas.precio_hora_punta (ddl-auto=update). null = la cancha cobra
+--     siempre el precio normal. La hora punta se configura con
+--     HORA_PUNTA_DESDE (18:00) y PUNTA_FINES_DE_SEMANA (true). Despues ejecutar:
+-- =====================================================================
+ALTER TABLE public.canchas DROP CONSTRAINT IF EXISTS chk_canchas_precio_punta;
+ALTER TABLE public.canchas
+    ADD CONSTRAINT chk_canchas_precio_punta CHECK (precio_hora_punta IS NULL OR precio_hora_punta > 0);
+
+-- Ejemplo: hora punta a S/ 100 en la cancha 1
+-- UPDATE public.canchas SET precio_hora_punta = 100 WHERE id_cancha = 1;
