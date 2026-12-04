@@ -168,3 +168,12 @@ ALTER TABLE public.canchas
 
 -- Ejemplo: hora punta a S/ 100 en la cancha 1
 -- UPDATE public.canchas SET precio_hora_punta = 100 WHERE id_cancha = 1;
+
+-- =====================================================================
+-- 16) Servicios de la cancha (mejora 3). Spring Boot crea la columna
+--     canchas.servicios (ddl-auto=update): texto separado por comas con
+--     BANOS, VESTUARIOS, ESTACIONAMIENTO, ILUMINACION, QUIOSCO, TECHADA.
+--     No hace falta ejecutar nada. Ejemplo para cargar datos:
+-- =====================================================================
+-- UPDATE public.canchas SET servicios = 'BANOS,VESTUARIOS,ILUMINACION' WHERE id_cancha = 1;
+-- SELECT id_cancha, nombre, modalidad, tipo_grass, precio_hora, precio_hora_punta, servicios FROM public.canchas;

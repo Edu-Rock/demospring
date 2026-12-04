@@ -41,6 +41,10 @@ public class Cancha {
     @Column(name = "precio_hora_punta")
     private Double precioHoraPunta;
 
+    /** Servicios separados por coma, ej. "BANOS,ILUMINACION" (ServicioCancha). null = ninguno. */
+    @Column(name = "servicios", length = 200)
+    private String servicios;
+
     protected Cancha() {
     }
 
@@ -67,6 +71,15 @@ public class Cancha {
 
     public void actualizarPrecioPunta(Double precioHoraPunta) {
         this.precioHoraPunta = precioHoraPunta;
+    }
+
+    /** Recibe el texto ya validado por ServicioCancha.aColumna(...). */
+    public void actualizarServicios(String servicios) {
+        this.servicios = servicios;
+    }
+
+    public String getServicios() {
+        return servicios;
     }
 
     public Double getPrecioHoraPunta() {

@@ -16,6 +16,7 @@ import pe.upn.demospring.dto.PageResponse;
 import pe.upn.demospring.entity.Cancha;
 import pe.upn.demospring.entity.EstadoCancha;
 import pe.upn.demospring.entity.Modalidad;
+import pe.upn.demospring.entity.ServicioCancha;
 import pe.upn.demospring.evento.CanchaEstadoCambiadoEvento;
 import pe.upn.demospring.exception.ResourceNotFoundException;
 import pe.upn.demospring.repository.CanchaRepository;
@@ -112,6 +113,7 @@ public class CanchaService {
         String imagen = solicitud.imagenUrl() == null || solicitud.imagenUrl().isBlank() ? null : solicitud.imagenUrl().trim();
         cancha.actualizarDetalles(imagen, modalidad != null ? modalidad.name() : null, capacidad);
         cancha.actualizarPrecioPunta(solicitud.precioHoraPunta());
+        cancha.actualizarServicios(ServicioCancha.aColumna(solicitud.servicios()));
     }
 
     /** Si no se envia estado, conserva el actual; si se envia, debe ser valido. */

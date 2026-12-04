@@ -1,5 +1,7 @@
 package pe.upn.demospring.dto;
 
+import java.util.List;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -38,16 +40,26 @@ public record CanchaRequest(
 
         // ---- Opcional (mejora 2: precio por franja horaria) ----
         @Positive(message = "El precio de hora punta debe ser mayor a 0")
-        Double precioHoraPunta) {
+        Double precioHoraPunta,
+
+        // ---- Opcional (mejora 3): BANOS, VESTUARIOS, ESTACIONAMIENTO, ILUMINACION, QUIOSCO, TECHADA ----
+        @Size(max = 6, message = "Como maximo 6 servicios")
+        List<String> servicios) {
 
     /** Compatibilidad: la forma anterior (sin detalles) sigue funcionando. */
     public CanchaRequest(String nombre, String tipoGrass, Double precioHora, String estado) {
-        this(nombre, tipoGrass, precioHora, estado, null, null, null, null);
+        this(nombre, tipoGrass, precioHora, estado, null, null, null, null, null);
     }
 
     /** Compatibilidad: con detalles y sin precio de hora punta. */
     public CanchaRequest(String nombre, String tipoGrass, Double precioHora, String estado,
             String imagenUrl, String modalidad, Integer capacidadJugadores) {
-        this(nombre, tipoGrass, precioHora, estado, imagenUrl, modalidad, capacidadJugadores, null);
+        this(nombre, tipoGrass, precioHora, estado, imagenUrl, modalidad, capacidadJugadores, null, null);
+    }
+
+    /** Compatibilidad: con precio de hora punta y sin servicios. */
+    public CanchaRequest(String nombre, String tipoGrass, Double precioHora, String estado,
+            String imagenUrl, String modalidad, Integer capacidadJugadores, Double precioHoraPunta) {
+        this(nombre, tipoGrass, precioHora, estado, imagenUrl, modalidad, capacidadJugadores, precioHoraPunta, null);
     }
 }
