@@ -15,6 +15,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import pe.upn.demospring.torneo.Fase;
 
@@ -74,6 +75,11 @@ public class Partido {
 
     @OneToMany(mappedBy = "partido", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Gol> goles = new ArrayList<>();
+
+    /** Cancha y horario del partido (mejora 4): una reserva de origen TORNEO. null = sin programar. */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_reserva")
+    private Reserva reserva;
 
     protected Partido() {
     }
@@ -186,5 +192,14 @@ public class Partido {
 
     public List<Gol> getGoles() {
         return goles;
+    }
+
+    public Reserva getReserva() {
+        return reserva;
+    }
+
+    /** Enlaza el partido con el bloque reservado en la cancha (o null para quitarlo). */
+    public void programar(Reserva reserva) {
+        this.reserva = reserva;
     }
 }

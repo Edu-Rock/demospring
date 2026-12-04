@@ -22,7 +22,9 @@ public record ReservaResponse(
         /** Codigo para el check-in (ej. CG-7KX9M2). */
         String codigo,
         /** Momento del check-in, o null si el cliente todavia no llega. */
-        LocalDateTime fechaAsistencia) {
+        LocalDateTime fechaAsistencia,
+        /** null = reserva normal; "TORNEO" = horario de un partido de campeonato. */
+        String origen) {
 
     public static ReservaResponse de(Reserva r) {
         return new ReservaResponse(
@@ -38,6 +40,7 @@ public record ReservaResponse(
                 r.getEstadoReserva(),
                 r.getMetodoPago() == null ? null : r.getMetodoPago().name(),
                 r.getCodigo(),
-                r.getFechaAsistencia());
+                r.getFechaAsistencia(),
+                r.getOrigen());
     }
 }

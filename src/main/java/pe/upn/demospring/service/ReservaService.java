@@ -83,7 +83,7 @@ public class ReservaService {
                 .orElseThrow(() -> new ResourceNotFoundException("No existe la cancha con id " + idCancha));
 
         List<Bloque> ocupados = reservaRepository.buscarActivasPorCanchaYFecha(idCancha, fecha).stream()
-                .map(r -> new Bloque(r.getHoraInicio(), r.getHoraFin()))
+                .map(ReservaService::bloqueOcupado)
                 .toList();
 
         List<Bloque> libres = new ArrayList<>();
@@ -201,6 +201,7 @@ public class ReservaService {
 
     public ReservaResponse actualizarReserva(Long id, ReservaRequest solicitud) {
         Reserva reserva = buscar(id);
+        protegerDeTorneo(reserva);
         validarHorario(solicitud.horaInicio(), solicitud.horaFin());
         Cancha cancha = buscarCanchaConBloqueo(solicitud.idCancha());
 
@@ -240,6 +241,7 @@ public class ReservaService {
      */
     public ReservaResponse cambiarEstado(Long id, String estado) {
         Reserva reserva = buscar(id);
+        protegerDeTorneo(reserva);
         EstadoReserva nuevo = EstadoReserva.desde(estado, null);
         EstadoReserva actual = EstadoReserva.desde(reserva.getEstadoReserva(), EstadoReserva.CONFIRMADA);
 
@@ -261,7 +263,36 @@ public class ReservaService {
     }
 
     public void eliminarReserva(Long id) {
-        reservaRepository.delete(buscar(id));
+        Reserva reserva = buscar(id);
+        protegerDeTorneo(reserva);
+        reservaRepository.delete(reserva);
+    }
+
+    /**
+     * Mejora 4: bloque de un partido de torneo. Mismas reglas que cualquier reserva (horas exactas,
+     * horario de atencion, cancha DISPONIBLE, sin cruces con bloqueo pesimista → 409), pero sin costo
+     * y marcada como TORNEO. La usa ProgramacionPartidoService; devuelve la entidad para enlazarla al partido.
+     */
+    public Reserva crearReservaDeTorneo(Long idCancha, String descripcion, LocalDate fecha, LocalTime inicio,
+            LocalTime fin) {
+        Reserva reserva = construirReserva(idCancha, descripcion, null, fecha, inicio, fin, EstadoReserva.CONFIRMADA);
+        reserva.marcarComoTorneo();
+        return reservaRepository.save(reserva);
+    }
+
+    /** Los horarios de un partido se cambian o quitan desde la gestion del torneo, no desde Reservas. */
+    private static void protegerDeTorneo(Reserva reserva) {
+        if (reserva.esDeTorneo()) {
+            throw new IllegalStateException("Este horario es de un partido de torneo: cambialo o quitalo "
+                    + "desde la gestion del campeonato (Programar cancha)");
+        }
+    }
+
+    /** Ocupado publico: sin datos del cliente; en los de torneo, el partido (es informacion publica). */
+    private static Bloque bloqueOcupado(Reserva r) {
+        return r.esDeTorneo()
+                ? new Bloque(r.getHoraInicio(), r.getHoraFin(), null, Reserva.ORIGEN_TORNEO, r.getClienteNombre())
+                : new Bloque(r.getHoraInicio(), r.getHoraFin(), null, "RESERVA", null);
     }
 
     /** Valida todas las reglas y arma la reserva (sin guardarla). Lo usan el admin y el cliente. */

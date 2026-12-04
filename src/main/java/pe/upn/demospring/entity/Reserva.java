@@ -21,6 +21,8 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "reservas", indexes = @Index(name = "idx_reservas_cancha_fecha", columnList = "id_cancha, fecha_reserva"))
 public class Reserva {
+    public static final String ORIGEN_TORNEO = "TORNEO";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_reserva")
@@ -71,6 +73,10 @@ public class Reserva {
     /** Cuando el administrador registro que el cliente llego (check-in). null = todavia no llega. */
     @Column(name = "fecha_asistencia")
     private LocalDateTime fechaAsistencia;
+
+    /** null = reserva normal; "TORNEO" = horario tomado por un partido de un campeonato (mejora 4). */
+    @Column(name = "origen", length = 20)
+    private String origen;
 
     protected Reserva() {
     }
@@ -128,6 +134,16 @@ public class Reserva {
     /** Check-in: el cliente llego al recinto. */
     public void registrarAsistencia(LocalDateTime momento) {
         this.fechaAsistencia = momento;
+    }
+
+    /** Partido de torneo: no se cobra por hora (el torneo cobra la inscripcion). */
+    public void marcarComoTorneo() {
+        this.origen = ORIGEN_TORNEO;
+        this.totalPago = 0.0;
+    }
+
+    public boolean esDeTorneo() {
+        return ORIGEN_TORNEO.equals(origen);
     }
 
     /** Para reservas creadas antes de que existiera el codigo. */
@@ -190,5 +206,9 @@ public class Reserva {
 
     public LocalDateTime getFechaAsistencia() {
         return fechaAsistencia;
+    }
+
+    public String getOrigen() {
+        return origen;
     }
 }

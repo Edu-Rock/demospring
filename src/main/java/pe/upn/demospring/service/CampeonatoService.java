@@ -1,5 +1,8 @@
 package pe.upn.demospring.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -11,11 +14,14 @@ import pe.upn.demospring.dto.PageResponse;
 import pe.upn.demospring.entity.Campeonato;
 import pe.upn.demospring.entity.EstadoCampeonato;
 import pe.upn.demospring.entity.ModoInscripcion;
+import pe.upn.demospring.entity.Partido;
+import pe.upn.demospring.entity.Reserva;
 import pe.upn.demospring.evento.CampeonatoCreadoEvento;
 import pe.upn.demospring.exception.ResourceNotFoundException;
 import pe.upn.demospring.repository.CampeonatoRepository;
 import pe.upn.demospring.repository.EquipoRepository;
 import pe.upn.demospring.repository.PartidoRepository;
+import pe.upn.demospring.repository.ReservaRepository;
 
 @Service
 @Transactional
@@ -23,13 +29,16 @@ public class CampeonatoService {
     private final CampeonatoRepository campeonatoRepository;
     private final EquipoRepository equipoRepository;
     private final PartidoRepository partidoRepository;
+    private final ReservaRepository reservaRepository;
     private final ApplicationEventPublisher eventos;
 
     public CampeonatoService(CampeonatoRepository campeonatoRepository, EquipoRepository equipoRepository,
-            PartidoRepository partidoRepository, ApplicationEventPublisher eventos) {
+            PartidoRepository partidoRepository, ReservaRepository reservaRepository,
+            ApplicationEventPublisher eventos) {
         this.campeonatoRepository = campeonatoRepository;
         this.equipoRepository = equipoRepository;
         this.partidoRepository = partidoRepository;
+        this.reservaRepository = reservaRepository;
         this.eventos = eventos;
     }
 
@@ -101,8 +110,13 @@ public class CampeonatoService {
     /** Elimina el campeonato con todo lo que depende de él (partidos y goles, equipos y jugadores). */
     public void eliminarCampeonato(Long id) {
         Campeonato campeonato = buscar(id);
-        partidoRepository.deleteAll(partidoRepository.findByCampeonatoId(id));
+        List<Partido> partidos = partidoRepository.findByCampeonatoId(id);
+        // Mejora 4: los horarios reservados para sus partidos quedan libres
+        List<Reserva> horarios = partidos.stream().map(Partido::getReserva).filter(Objects::nonNull).toList();
+        partidoRepository.deleteAll(partidos);
         partidoRepository.flush();
+        reservaRepository.deleteAll(horarios);
+        reservaRepository.flush();
         equipoRepository.deleteAll(equipoRepository.findByCampeonatoIdOrderByNombreAsc(id));
         equipoRepository.flush();
         campeonatoRepository.delete(campeonato);

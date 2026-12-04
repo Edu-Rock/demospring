@@ -177,3 +177,20 @@ ALTER TABLE public.canchas
 -- =====================================================================
 -- UPDATE public.canchas SET servicios = 'BANOS,VESTUARIOS,ILUMINACION' WHERE id_cancha = 1;
 -- SELECT id_cancha, nombre, modalidad, tipo_grass, precio_hora, precio_hora_punta, servicios FROM public.canchas;
+
+-- =====================================================================
+-- 17) Cancha ocupada durante el torneo (mejora 4). Spring Boot crea las
+--     columnas reservas.origen y partidos.id_reserva (ddl-auto=update).
+--     Cada partido programado es una reserva con origen = 'TORNEO' y total 0:
+--     la restriccion EXCLUDE de la seccion 3 tambien protege esos horarios.
+--     Despues de arrancar el backend una vez con la nueva version, ejecutar:
+-- =====================================================================
+ALTER TABLE public.reservas DROP CONSTRAINT IF EXISTS chk_reservas_origen;
+ALTER TABLE public.reservas
+    ADD CONSTRAINT chk_reservas_origen CHECK (origen IS NULL OR origen IN ('TORNEO'));
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_partidos_reserva ON public.partidos (id_reserva) WHERE id_reserva IS NOT NULL;
+
+-- Verificacion:
+-- SELECT p.id_partido, r.id_reserva, r.id_cancha, r.fecha_reserva, r.hora_inicio, r.hora_fin, r.cliente_nombre
+-- FROM public.partidos p JOIN public.reservas r ON r.id_reserva = p.id_reserva ORDER BY r.fecha_reserva, r.hora_inicio;

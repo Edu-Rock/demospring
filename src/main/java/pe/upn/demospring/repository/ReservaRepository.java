@@ -97,6 +97,7 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     /** Reservas CONFIRMADAS con codigo entre dos fechas (reporte de inasistencias), con su cancha. */
     @Query("SELECT r FROM Reserva r JOIN FETCH r.cancha WHERE r.fechaReserva BETWEEN :desde AND :hasta " +
            "AND r.estadoReserva = 'CONFIRMADA' AND r.codigo IS NOT NULL " +
+           "AND (r.origen IS NULL OR r.origen <> 'TORNEO') " +
            "ORDER BY r.fechaReserva ASC, r.horaInicio ASC")
     List<Reserva> buscarConfirmadasConCodigo(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
 }

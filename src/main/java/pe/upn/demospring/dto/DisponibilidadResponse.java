@@ -28,10 +28,17 @@ public record DisponibilidadResponse(
     /**
      * Intervalo [horaInicio, horaFin).
      * precio: lo que cuesta ese bloque (solo en los libres; null en los ocupados).
+     * motivo: en los ocupados, "RESERVA" o "TORNEO" (null en los libres).
+     * detalle: en los de torneo, el campeonato y el partido (ej. "Copa Verano: Halcones vs Real Barrio").
+     *          Nunca lleva datos de clientes.
      */
-    public record Bloque(LocalTime horaInicio, LocalTime horaFin, Double precio) {
+    public record Bloque(LocalTime horaInicio, LocalTime horaFin, Double precio, String motivo, String detalle) {
         public Bloque(LocalTime horaInicio, LocalTime horaFin) {
-            this(horaInicio, horaFin, null);
+            this(horaInicio, horaFin, null, null, null);
+        }
+
+        public Bloque(LocalTime horaInicio, LocalTime horaFin, Double precio) {
+            this(horaInicio, horaFin, precio, null, null);
         }
     }
 }
